@@ -44,28 +44,52 @@ Las categorías válidas están en `CATEGORY_ORDER`.
 
 ## Pruebas
 ```bash
-npm test            # Vitest: lógica de las herramientas y render de la app
+npm test            # toda la batería (≈ 30 s): herramientas, librerías, interfaz, service worker y build real
 npm run typecheck   # comprueba los tipos también en las pruebas
 ```
-Hay una prueba que ejecuta la muestra de **todas** las herramientas (salvo API y XML, que necesitan navegador), así que una herramienta nueva con una muestra rota hace fallar los tests.
+- `src/tools/__tests__`: lógica de las herramientas (una prueba ejecuta la muestra de **todas**).
+- `src/lib/__tests__`: búsqueda, detección del portapapeles, historial, snippets, exportación, atajos, privacidad y rendimiento frente a entradas adversarias (regex sin retroceso catastrófico).
+- `src/App.ui.test.tsx`: interfaz completa con jsdom y Testing Library (paleta, atajos, historial, snippets, exportación, portapapeles, ajustes, avisos de actualización y accesibilidad).
+- `build/`: el service worker se ejecuta contra una caché simulada, y una prueba hace el **build real de Vite** en memoria para comprobar que `sw.js` lista exactamente los archivos que existen y que el trozo de entrada respeta su presupuesto de tamaño (`ENTRY_BUDGET`).
+No hay pruebas visuales ni en navegadores reales: revisa el aspecto y el modo sin conexión tras desplegar.
 
 ## Catálogo
-100 utilidades en 12 categorías (todas funcionan en el navegador salvo el probador de API):
+117 utilidades en 12 categorías. Casi todas funcionan en el navegador sin enviar datos (la excepción es el probador de API).
 
-- **JSON y XML (5):** JSON Formatter/Validator, JSON Viewer, JSON Diff, CSV↔JSON, XML→JSON.
+- **JSON, XML y YAML (10):** JSON Formatter/Validator, JSON Viewer, JSON Diff, JSON Schema, JSONPath, CSV↔JSON, XML↔JSON, XML Formatter, YAML Formatter, YAML↔JSON.
 - **Codificación (5):** Base64, URL, HTML Entities, Unicode, Punycode.
-- **Seguridad (5):** JWT, Hash (MD5/SHA), Hash Checker, HMAC, Password Strength.
-- **Generadores (5):** UUID v4/v7, Password, Fake Data, Lorem Ipsum, Random Number.
-- **Texto (13):** Counter, Sorter, Duplicate Remover, Line Breaks, Whitespace, Reverser, Slug, String Escape, Extractor, Regex, Text Diff, Case Converter, Markdown Preview.
+- **Seguridad (7):** JWT, Hash (MD5/SHA), Hash Checker, HMAC, Password Strength, RSA Key Generator, AES Encrypt/Decrypt.
+- **Generadores (7):** UUID v4/v7, Password, Fake Data, Lorem Ipsum, Random Number, QR (Wi-Fi, URL…), Código de barras.
+- **Texto (14):** Counter, Sorter, Duplicate Remover, Line Breaks, Whitespace, Reverser, Slug, String Escape, Extractor, Regex, Text Diff, Case Converter, Markdown Preview, HTML→Markdown.
 - **Fecha y hora (9):** Timestamp, Cron, Date Calculator, Date Difference, Timezone, ISO 8601, Unix Time Now, Working Days, Leap Year.
 - **Conversión y cálculo (10):** Number Base, Text↔Hex/Binary, Byte, Percentage, Unit, CSS Units, Aspect Ratio, DPI/PPI, Data Transfer, Color Temperature.
-- **HTML, CSS y JS (11):** HTML/CSS Formatter, HTML Preview, CSS Minifier, Specificity, Selector Tester, SVG Placeholder, SVG→Data URI, Image Base64, Data URI, Meta Tags.
+- **HTML, CSS y JS (16):** HTML/CSS Formatter, Code Formatter (Prettier), JS Minifier (Terser), CSS Minifier, HTML Validator, HTML Preview, JavaScript Playground, Specificity, Selector Tester, SVG Optimizer, SVG Placeholder, SVG→Data URI, Image Base64, Data URI, Meta Tags.
 - **Red y HTTP (12):** API Tester, HTTP Status, URL Parser, CIDR, Query String, IPv4/IPv6, IP Info, User-Agent, HTTP Headers, MIME, Puertos, DNS.
-- **Diseño (9):** Gradient, Color Converter, Palette, Contrast, Box Shadow, Border Radius, Flexbox, Grid, CSS Filter.
+- **Diseño (10):** Gradient, Color Converter, Palette, Contrast, Box Shadow, Border Radius, Flexbox, Grid, CSS Filter, Favicon Generator (ZIP).
 - **Bases de datos (7):** SQL Formatter, SQL Minifier, INSERT Generator, CREATE TABLE Generator, Test Data Generator, Connection String, SQL Playground (demo).
-- **Git y desarrollo (9):** .gitignore, Cheat Sheet, Command Builder, Commit Builder, SemVer, Licencias, README, Changelog, package.json Inspector.
+- **Git y desarrollo (10):** .gitignore, Cheat Sheet, Command Builder, Commit Builder, Git Diff Viewer, SemVer, Licencias, README, Changelog, package.json Inspector.
+
+## Productividad
+- **Búsqueda rápida (Ctrl/⌘ + K):** encuentra cualquier herramienta o acción escribiendo («guid» → UUID, «terser» → JS Minifier). Funciona sin tildes y con sinónimos en español e inglés (`src/lib/keywords.ts`).
+- **Atajos:** con el foco fuera de un campo de texto: `?` ayuda · `/` buscador · `F` favorita · `H` historial · `S` snippets · `C` copiar resultado · `E` exportar · `V` pegar y sugerir herramienta · `T` tema · `,` ajustes. Con `Ctrl/⌘ + Enter` se ejecuta la herramienta desde cualquier campo. La lista vive en `src/lib/hotkeys.ts` (`SHORTCUTS`) y es la misma que muestra la ayuda.
+- **Historial:** guarda entradas y opciones (no los resultados) de las últimas 100 ejecuciones, con filtro y borrado. Restaurar una entrada abre la herramienta con sus valores, sin ejecutarla.
+- **Snippets:** guarda entradas que uses a menudo con su nombre; se pueden renombrar, exportar a un archivo `.json` e importar en otro equipo.
+- **Exportar:** el resultado como archivo en su formato nativo (txt, html, svg…), JSON formateado, CSV (si es una tabla; protegido contra inyección de fórmulas) o «sesión completa» con la entrada y las opciones.
+- **Portapapeles:** botones «Pegar» en cada campo, «Copiar como» (bloque Markdown, cadena JSON, entrada) y «Pegar y sugerir herramienta», que detecta el contenido (JSON, JWT, SQL, cron, CSV, IP…) y propone dónde abrirlo. El portapapeles solo se lee cuando lo pides.
+- **URL por herramienta:** `#json`, `#qr`… abren esa herramienta directamente (sirve para marcadores y para el botón Atrás).
+
+## Privacidad de los datos locales
+Lo único que se guarda (en `localStorage`, en este dispositivo y sin cifrar) son: tus favoritas, las herramientas recientes, los ajustes, el historial y los snippets. **No se guardan nunca** las herramientas marcadas como sensibles (toda la categoría Seguridad, más el generador de contraseñas, las cadenas de conexión y las cabeceras HTTP) ni ningún contenido que parezca una credencial (JWT, claves privadas, `password=…`, tokens de GitHub/AWS/Slack, cabeceras `Authorization`, URLs con usuario y contraseña…). Para marcar una herramienta nueva como sensible usa `sensitive: true` en su definición. En *Ajustes* puedes desactivar el historial y borrar cada tipo de dato o todos a la vez.
+
+## Uso sin conexión (PWA)
+La app es instalable (manifiesto e iconos incluidos) y funciona sin conexión tras la primera visita. El service worker se genera en cada build (`build/sw-plugin.ts`): precachea el núcleo (HTML, JS de entrada, CSS, iconos), guarda cada trozo diferido la primera vez que se usa y borra las cachés de versiones anteriores. Una versión nueva **no se activa por sorpresa**: aparece un aviso con el botón «Actualizar». En *Ajustes → Uso sin conexión* se puede descargar todo de una vez (varios MB) para que también funcionen offline las herramientas con librerías grandes. El service worker solo se registra en el build de producción.
+
+## Librerías y carga diferida
+Las herramientas pesadas descargan su librería **solo la primera vez que se usan** (`await import(...)` dentro de `run`), así que no engordan la carga inicial: `yaml`, `jsonpath-plus`, `ajv`, `fast-xml-parser`, `papaparse`, `marked`, `turndown`, `diff`, `qrcode`, `jsbarcode`, `prettier`, `terser`, `svgo`, `fflate` y `sql-formatter`. Hay trozos grandes (TypeScript de Prettier ≈ 0,9 MB, SVGO ≈ 0,6 MB) que solo se descargan si eliges esa opción. Por eso el modo offline de una herramienta pesada funciona solo tras haberla usado una vez con conexión.
 
 ## Limitaciones y privacidad
-La mayoría de operaciones se ejecutan localmente. El probador API contacta con un servidor remoto y puede verse limitado por CORS. JWT Decoder no verifica firmas. SQL Playground es demostrativo, no ejecuta SQL real. XML→JSON es un conversor básico. IP Address Info clasifica rangos reservados en local: no da geolocalización. Los resultados de Password Strength son orientativos (no usa diccionarios). Google Fonts se solicita externamente; elimina el `@import` CSS para evitarlo.
+La mayoría de operaciones se ejecutan localmente. El probador API contacta con un servidor remoto y puede verse limitado por CORS. JWT Decoder no verifica firmas. SQL Playground es demostrativo, no ejecuta SQL real. IP Address Info clasifica rangos reservados en local: no da geolocalización. Password Strength es orientativo (no usa diccionarios). El formato de AES Encrypt (`dtb1.…`) es propio y no es compatible con OpenSSL. HTML Validator no sustituye al validador oficial del W3C. Google Fonts se solicita externamente; elimina el `@import` CSS para evitarlo.
+
+**Seguridad:** JSON Schema (Ajv) compila los esquemas con `new Function`, así que no funcionaría bajo una CSP sin `unsafe-eval`. JavaScript Playground ejecuta el código en un iframe con `sandbox="allow-scripts"` y CSP que bloquea la red por defecto; aun así, un bucle infinito puede congelar la pestaña. Markdown Preview escapa el HTML y neutraliza enlaces `javascript:`/`data:` salvo que actives «Permitir HTML».
 
 Licencia MIT.

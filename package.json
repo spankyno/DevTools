@@ -1,6 +1,6 @@
 {
   "name": "devtools-toolbox",
-  "version": "1.2.0",
+  "version": "1.4.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -11,18 +11,40 @@
     "typecheck": "tsc -p tsconfig.test.json"
   },
   "dependencies": {
+    "@types/papaparse": "^5.5.2",
+    "@types/qrcode": "^1.5.6",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
+    "@types/turndown": "^5.0.6",
     "@vitejs/plugin-react": "^6.3.0",
+    "ajv": "^8.20.0",
+    "ajv-formats": "^3.0.1",
+    "diff": "^9.0.0",
+    "fast-xml-parser": "^5.12.1",
+    "fflate": "^0.8.3",
+    "jsbarcode": "^3.12.3",
+    "jsonpath-plus": "^11.3.0",
     "lucide-react": "^0.468.0",
+    "marked": "^18.3.0",
+    "papaparse": "^5.7.1",
+    "prettier": "^3.10.1",
+    "qrcode": "^1.5.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "sql-formatter": "^15.6.6",
+    "svgo": "^4.1.0",
+    "terser": "^5.51.4",
+    "turndown": "^7.2.5",
     "typescript": "^7.0.2",
-    "vite": "^8.3.8"
+    "vite": "^8.3.8",
+    "yaml": "^2.9.1"
   },
   "devDependencies": {
+    "@testing-library/dom": "^10.4.2",
+    "@testing-library/react": "^16.3.3",
+    "@testing-library/user-event": "^14.6.13",
     "@types/node": "^22.0.0",
+    "jsdom": "^31.0.1",
     "vitest": "^5.1.2"
   }
 }
