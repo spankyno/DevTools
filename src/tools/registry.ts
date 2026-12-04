@@ -27,3 +27,6 @@ export const categories: string[] = [
   'Todas',
   ...CATEGORY_ORDER.filter((c) => tools.some((t) => t.category === c)),
 ];
+
+/** ¿La herramienta maneja secretos? (contraseñas, JWT, claves, cadenas de conexión, cabeceras con cookies…) */
+export const isSensitive = (t: ToolDef) => t.sensitive ?? t.category === 'Seguridad';

@@ -27,7 +27,8 @@ describe('registro', () => {
   it('la muestra de cada herramienta se ejecuta sin errores', async () => {
     // las marcadas browserOnly (red, DOMParser…) solo se pueden probar en el navegador
     for (const t of tools.filter((t) => !t.browserOnly)) {
-      const out = await t.run(t.sample, t.secondSample ?? '', defaults(t.id));
+      const res = await t.run(t.sample, t.secondSample ?? '', defaults(t.id));
+      const out = typeof res === 'string' ? res : res.text;
       expect(typeof out, t.id).toBe('string');
       expect(out.startsWith('Error:'), `${t.id}: ${out}`).toBe(false);
     }
@@ -210,10 +211,12 @@ describe('Resto', () => {
     for (const p of list) { expect(p).toHaveLength(30); expect(p).toMatch(/^[a-z0-9]+$/); expect(p).toMatch(/\d/); }
   });
   it('markdown escapa HTML', async () => {
-    const out = (await run('markdown', '# T\n\n<script>alert(1)</script> **b**')) as string;
+    const out = (await run('markdown', '# T\n\nHola <script>alert(1)</script> **b**')) as string;
     expect(out).not.toContain('<script>');
+    expect(out).toContain('&lt;script&gt;');
     expect(out).toContain('<h1>T</h1>');
     expect(out).toContain('<strong>b</strong>');
+    expect(await run('markdown', '<script>alert(1)</script>', '', { out: 'fragment' })).not.toContain('<script>');
   });
   it('formateadores HTML y CSS (saltos de línea reales)', async () => {
     expect(await run('html', '<ul><li>Uno</li><br><li>Dos</li></ul>', '', { indent: '2' })).toBe('<ul>\n  <li>\n    Uno\n  </li>\n  <br>\n  <li>\n    Dos\n  </li>\n</ul>');

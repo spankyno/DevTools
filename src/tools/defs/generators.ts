@@ -40,7 +40,7 @@ const tools: ToolDef[] = [
     },
   },
   {
-    id: 'password',
+    id: 'password', sensitive: true,
     name: 'Password Generator',
     desc: 'Contraseñas aleatorias seguras y configurables.',
     category: 'Generadores',

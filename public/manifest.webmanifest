@@ -1,1 +1,37 @@
-{"name":"DevTools Toolbox","short_name":"DevTools","start_url":"/","display":"standalone","background_color":"#10131c","theme_color":"#10131c"}
+{
+  "name": "DevTools Toolbox",
+  "short_name": "DevTools",
+  "description": "Más de 100 utilidades para desarrolladores que funcionan en tu navegador, sin enviar tus datos.",
+  "lang": "es",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#10131c",
+  "theme_color": "#10131c",
+  "categories": [
+    "developer tools",
+    "utilities",
+    "productivity"
+  ],
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

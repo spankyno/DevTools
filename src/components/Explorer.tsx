@@ -13,7 +13,7 @@ export default function Explorer({ query, onQuery, title, visible, active, favor
       <div className="search-row">
         <div className="searchbox">
           <Search size={19} />
-          <input placeholder="Buscar una herramienta..." value={query} onChange={(e) => onQuery(e.target.value)} aria-label="Buscar herramientas" />
+          <input id="explorer-search" placeholder="Buscar una herramienta…  (pulsa / )" value={query} onChange={(e) => onQuery(e.target.value)} aria-label="Buscar herramientas" />
         </div>
         <div className="result-count">{visible.length} herramientas</div>
       </div>

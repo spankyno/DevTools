@@ -155,7 +155,7 @@ const tools: ToolDef[] = [
     },
   },
   {
-    id: 'http-headers', name: 'HTTP Headers Analyzer', desc: 'Explica cabeceras HTTP y detecta problemas de seguridad.', category: 'Red y HTTP', icon: 'H:',
+    id: 'http-headers', sensitive: true, name: 'HTTP Headers Analyzer', desc: 'Explica cabeceras HTTP y detecta problemas de seguridad.', category: 'Red y HTTP', icon: 'H:',
     sample: 'HTTP/1.1 200 OK\nContent-Type: text/html; charset=utf-8\nCache-Control: public, max-age=3600\nServer: nginx/1.24.0\nStrict-Transport-Security: max-age=300\nContent-Security-Policy: default-src \'self\'; script-src \'self\' \'unsafe-inline\'\nSet-Cookie: sid=abc123; Path=/',
     hint: 'Se analiza en tu navegador. Antes de pegar cabeceras reales, quita cookies o tokens de sesión.',
     run: analyzeHeaders,

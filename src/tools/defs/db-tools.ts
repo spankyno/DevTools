@@ -163,7 +163,7 @@ const tools: ToolDef[] = [
     },
   },
   {
-    id: 'conn-string', name: 'Connection String Builder', desc: 'Construye cadenas de conexión para PostgreSQL, MySQL, SQL Server, MongoDB, Redis y SQLite.', category: 'Bases de datos', icon: '⛁', sample: '', noInput: true,
+    id: 'conn-string', sensitive: true, name: 'Connection String Builder', desc: 'Construye cadenas de conexión para PostgreSQL, MySQL, SQL Server, MongoDB, Redis y SQLite.', category: 'Bases de datos', icon: '⛁', sample: '', noInput: true,
     options: [
       { id: 'engine', label: 'Motor', type: 'select', default: 'postgres-uri', choices: [
         { value: 'postgres-uri', label: 'PostgreSQL (URI)' }, { value: 'mysql-uri', label: 'MySQL / MariaDB (URI)' }, { value: 'sqlserver-ado', label: 'SQL Server (ADO.NET)' }, { value: 'mongodb', label: 'MongoDB' },
