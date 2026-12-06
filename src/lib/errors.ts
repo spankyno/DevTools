@@ -1,0 +1,20 @@
+/** Convierte un error técnico en un mensaje que una persona pueda entender. */
+const IMPORT_FAILED = /dynamically imported module|Importing a module script failed|error loading dynamically/i;
+// Chrome/Safari: «Maximum call stack size exceeded»; Firefox: «too much recursion».
+const TOO_DEEP = /Maximum call stack size exceeded|too much recursion/i;
+
+export const TOO_DEEP_MESSAGE = 'el documento está anidado a demasiada profundidad para procesarlo.';
+
+export function friendlyError(e: unknown): string {
+  const m = e instanceof Error ? e.message : String(e);
+  if (IMPORT_FAILED.test(m)) {
+    return 'No se pudo descargar esta herramienta (¿sin conexión, o hay una versión nueva?). Recarga la página e inténtalo de nuevo.';
+  }
+  // Se conserva el prefijo que añaden algunas herramientas («Línea 1, columna 800: …»).
+  if (TOO_DEEP.test(m))
+    return m
+      .replace(TOO_DEEP, TOO_DEEP_MESSAGE)
+      .replace(/\.\.$/, '.')
+      .replace(/^./, (c) => c.toUpperCase());
+  return m;
+}
