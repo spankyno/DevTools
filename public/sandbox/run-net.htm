@@ -1,0 +1,24 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Sandbox</title>
+<!-- Página «vacía» que ejecuta el código de JavaScript Playground. Variante CON red.
+     El aislamiento (origen opaco: sin acceso a la app, cookies ni almacenamiento) lo da la directiva «sandbox» de su cabecera
+     CSP (public/_headers; en desarrollo, el plugin de vite.config.ts), no un atributo del iframe: Chromium no pasa por el
+     service worker las navegaciones de un iframe con atributo sandbox, y entonces no cargaría sin conexión.
+     Si por cualquier motivo la página NO está aislada, se niega a ejecutar nada (falla cerrado).
+     Extensión .htm a propósito: Cloudflare Pages redirige los .html a su versión sin extensión, y una redirección rompería
+     la regla de cabeceras y el service worker. Recibe el documento a ejecutar por postMessage. -->
+<script>
+  (function () {
+    var isolated = false;
+    try { void window.parent.document.title; } catch (e) { isolated = true; } // entre orígenes distintos esto lanza una excepción
+    window.addEventListener("message", function onMessage(e) {
+      var d = e.data;
+      if (e.source !== window.parent || !d || d.type !== "dt-sandbox" || typeof d.html !== "string") return;
+      window.removeEventListener("message", onMessage);
+      document.open();
+      document.write(isolated ? d.html : "<p style=\"font:13px system-ui;padding:10px\">Ejecución cancelada: esta página no está aislada de la aplicación.</p>");
+      document.close();
+    });
+  })();
+</script>

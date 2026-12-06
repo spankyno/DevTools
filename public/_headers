@@ -1,0 +1,39 @@
+# Cabeceras HTTP de Cloudflare Pages (https://devtools-dgh.pages.dev/).
+# Las reglas se aplican en orden y las cabeceras de reglas que coinciden se SUMAN (mismo nombre → valores unidos con coma);
+# por eso las rutas con una política distinta primero «desconectan» (!) la cabecera general y luego ponen la suya.
+# Los comentarios van en su propia línea (un «#» tras un valor formaría parte del valor).
+#
+# Decisiones de la CSP general:
+#  - script-src 'unsafe-eval': Ajv (JSON Schema Validator) compila el esquema con new Function. Sin 'unsafe-inline': no hay scripts en línea.
+#  - connect-src https: y localhost: el API Tester llama a la URL que escribe la persona (única excepción a «nada sale del navegador»).
+#  - img-src https:: las vistas previas de HTML del usuario pueden mostrar imágenes remotas si su HTML las incluye.
+#  - frame-src 'self': solo el sandbox propio. Las vistas previas con srcdoc llevan sandbox="" y no ejecutan scripts.
+#  - worker-src blob: y wasm-unsafe-eval se añadirán cuando haya Workers / SQL real (hoja de ruta, fases A y B).
+
+/*
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self'; connect-src 'self' https: http://localhost:* http://127.0.0.1:*; frame-src 'self'; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: no-referrer
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=(), clipboard-read=(self), clipboard-write=(self)
+  Cross-Origin-Opener-Policy: same-origin
+
+# Archivos con huella en el nombre: nunca cambian.
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+
+# El service worker debe revalidarse siempre para que las actualizaciones lleguen.
+/sw.js
+  Cache-Control: no-cache
+
+# Sandbox del JavaScript Playground: se carga en un iframe y recibe el código por postMessage. La directiva «sandbox» de la CSP
+# le da un origen opaco (sin acceso a la app, cookies ni almacenamiento). Se hace aquí y no con el atributo del iframe porque
+# Chromium no pasa por el service worker las navegaciones de un iframe con atributo sandbox (no cargaría sin conexión).
+# Sin red: nada salvo scripts y estilos en línea, imágenes data:/blob:.
+/sandbox/run.htm
+  ! Content-Security-Policy
+  Content-Security-Policy: sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; frame-ancestors 'self'
+
+# Variante con red (opción «Permitir red» del Playground).
+/sandbox/run-net.htm
+  ! Content-Security-Policy
+  Content-Security-Policy: sandbox allow-scripts; default-src * data: blob: 'unsafe-inline'; frame-ancestors 'self'
