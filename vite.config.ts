@@ -2,11 +2,12 @@ import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 import { readFileSync } from 'node:fs';
 import { swPlugin } from './build/sw-plugin.ts';
+import { sandboxHeadersPlugin } from './build/headers.ts';
 
 const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as { version: string };
 
 export default defineConfig({
-  plugins: [react(), swPlugin()],
+  plugins: [react(), swPlugin(), sandboxHeadersPlugin()],
   base: './',
   define: { __APP_VERSION__: JSON.stringify(pkg.version) },
   // Las librerías pesadas (Prettier/TypeScript, SVGO, Terser…) son trozos diferidos: solo se descargan al usarlas.

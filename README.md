@@ -3,7 +3,7 @@
 Aplicación web React + TypeScript + Vite. Incluye catálogo de herramientas, búsqueda, categorías, favoritos, recientes, tema oscuro/claro y PWA con modo offline tras la primera visita.
 
 ## Requisitos
-Node.js 20+ y npm.
+Node.js 22.12+ (ver `.nvmrc`) y npm.
 
 ## Ejecutar
 ```bash
@@ -19,14 +19,28 @@ npm run preview
 Salida de producción: `dist/`.
 
 ## Publicar en Cloudflare Pages (gratis)
+Producción: <https://devtools-dgh.pages.dev/>
+
 1. Sube el proyecto a GitHub.
 2. Cloudflare → Workers & Pages → Create → Pages → Connect to Git.
 3. Build command: `npm run build`
 4. Build output directory: `dist`
-5. Despliega. `public/_redirects` configura el fallback de la SPA.
+5. Despliega. `public/_redirects` configura el fallback de la SPA y `public/_headers` las cabeceras de seguridad y de caché (ver [Seguridad y cabeceras](#seguridad-y-cabeceras)). La versión de Node se toma de `.nvmrc`.
+
+**Comprobación tras desplegar** (el comportamiento de Cloudflare con `_headers` no se puede probar en local):
+```bash
+curl -sI https://devtools-dgh.pages.dev/ | grep -i content-security-policy
+# → una política con script-src 'self' 'unsafe-eval' (sin 'unsafe-inline')
+curl -sI https://devtools-dgh.pages.dev/sandbox/run.htm | grep -i content-security-policy
+# → UNA sola política, que empieza por «sandbox allow-scripts; default-src 'none'…»
+curl -sI https://devtools-dgh.pages.dev/sandbox/run-net.htm | grep -i content-security-policy
+# → UNA sola política, con «sandbox allow-scripts; default-src * …»
+curl -sI https://devtools-dgh.pages.dev/sw.js | grep -i cache-control   # → no-cache
+```
+Si `sandbox/run.htm` respondiera con una redirección (308) o con dos políticas, el JavaScript Playground no funcionaría (fallaría de forma visible, no insegura): revisa `public/_headers`.
 
 ## Añadir herramientas
-Cada herramienta es un objeto `ToolDef` (ver `src/tools/types.ts`). Los archivos de `src/tools/defs/` exportan por defecto una herramienta o un array de ellas, y `src/tools/registry.ts` las descubre solas: **no hay que tocar nada más**.
+Cada herramienta es un objeto `ToolDef` (ver `src/tools/types.ts`). Los archivos de `src/tools/defs/` exportan por defecto una herramienta o un array de ellas, y `src/tools/registry.ts` las descubre solas: **no hay que tocar nada más**. Los archivos se agrupan por tema (`text.ts`, `network.ts`, `databases.ts`, `json-xml-yaml.ts`, `web.ts`, `design.ts`…): añade la herramienta al archivo de su tema o crea uno nuevo; la categoría que se muestra la define la propia herramienta (`category`), no el archivo.
 
 ```ts
 // src/tools/defs/mi-herramienta.ts
@@ -44,13 +58,16 @@ Las categorías válidas están en `CATEGORY_ORDER`.
 
 ## Pruebas
 ```bash
-npm test            # toda la batería (≈ 30 s): herramientas, librerías, interfaz, service worker y build real
+npm test            # toda la batería (≈ 35 s): herramientas, librerías, interfaz, service worker, cabeceras y build real
 npm run typecheck   # comprueba los tipos también en las pruebas
+npm run format      # Prettier (formatea src, build y la configuración)
+npm run check       # lo mismo que ejecuta el CI: formato, tipos, pruebas y build
 ```
-- `src/tools/__tests__`: lógica de las herramientas (una prueba ejecuta la muestra de **todas**).
+El CI de GitHub Actions (`.github/workflows/ci.yml`) ejecuta esos cuatro pasos en cada push y pull request; Dependabot propone las actualizaciones de dependencias.
+- `src/tools/__tests__`: lógica de las herramientas (una prueba ejecuta la muestra de **todas**) y `robustness.test.ts`: errores comprensibles con entradas muy anidadas y un presupuesto de tiempo para **todas** las herramientas con entradas hostiles de 300 KB.
 - `src/lib/__tests__`: búsqueda, detección del portapapeles, historial, snippets, exportación, atajos, privacidad y rendimiento frente a entradas adversarias (regex sin retroceso catastrófico).
 - `src/App.ui.test.tsx`: interfaz completa con jsdom y Testing Library (paleta, atajos, historial, snippets, exportación, portapapeles, ajustes, avisos de actualización y accesibilidad).
-- `build/`: el service worker se ejecuta contra una caché simulada, y una prueba hace el **build real de Vite** en memoria para comprobar que `sw.js` lista exactamente los archivos que existen y que el trozo de entrada respeta su presupuesto de tamaño (`ENTRY_BUDGET`).
+- `build/`: el service worker se ejecuta contra una caché simulada; una prueba hace el **build real de Vite** en memoria para comprobar que `sw.js` lista exactamente los archivos que existen, que el trozo de entrada respeta su presupuesto de tamaño (`ENTRY_BUDGET`) y que nada referencia CDNs ni servidores de fuentes; y `headers.test.ts` interpreta `public/_headers` como lo hace Cloudflare y valida la CSP.
 No hay pruebas visuales ni en navegadores reales: revisa el aspecto y el modo sin conexión tras desplegar.
 
 ## Catálogo
@@ -82,14 +99,21 @@ No hay pruebas visuales ni en navegadores reales: revisa el aspecto y el modo si
 Lo único que se guarda (en `localStorage`, en este dispositivo y sin cifrar) son: tus favoritas, las herramientas recientes, los ajustes, el historial y los snippets. **No se guardan nunca** las herramientas marcadas como sensibles (toda la categoría Seguridad, más el generador de contraseñas, las cadenas de conexión y las cabeceras HTTP) ni ningún contenido que parezca una credencial (JWT, claves privadas, `password=…`, tokens de GitHub/AWS/Slack, cabeceras `Authorization`, URLs con usuario y contraseña…). Para marcar una herramienta nueva como sensible usa `sensitive: true` en su definición. En *Ajustes* puedes desactivar el historial y borrar cada tipo de dato o todos a la vez.
 
 ## Uso sin conexión (PWA)
-La app es instalable (manifiesto e iconos incluidos) y funciona sin conexión tras la primera visita. El service worker se genera en cada build (`build/sw-plugin.ts`): precachea el núcleo (HTML, JS de entrada, CSS, iconos), guarda cada trozo diferido la primera vez que se usa y borra las cachés de versiones anteriores. Una versión nueva **no se activa por sorpresa**: aparece un aviso con el botón «Actualizar». En *Ajustes → Uso sin conexión* se puede descargar todo de una vez (varios MB) para que también funcionen offline las herramientas con librerías grandes. El service worker solo se registra en el build de producción.
+La app es instalable (manifiesto e iconos incluidos) y funciona sin conexión tras la primera visita. El service worker se genera en cada build (`build/sw-plugin.ts`): precachea el núcleo (HTML, JS de entrada, CSS, fuentes, iconos y las páginas del sandbox del Playground), guarda cada trozo diferido la primera vez que se usa y borra las cachés de versiones anteriores. Una versión nueva **no se activa por sorpresa**: aparece un aviso con el botón «Actualizar». En *Ajustes → Uso sin conexión* se puede descargar todo de una vez (varios MB) para que también funcionen offline las herramientas con librerías grandes. El service worker solo se registra en el build de producción.
 
 ## Librerías y carga diferida
 Las herramientas pesadas descargan su librería **solo la primera vez que se usan** (`await import(...)` dentro de `run`), así que no engordan la carga inicial: `yaml`, `jsonpath-plus`, `ajv`, `fast-xml-parser`, `papaparse`, `marked`, `turndown`, `diff`, `qrcode`, `jsbarcode`, `prettier`, `terser`, `svgo`, `fflate` y `sql-formatter`. Hay trozos grandes (TypeScript de Prettier ≈ 0,9 MB, SVGO ≈ 0,6 MB) que solo se descargan si eliges esa opción. Por eso el modo offline de una herramienta pesada funciona solo tras haberla usado una vez con conexión.
 
 ## Limitaciones y privacidad
-La mayoría de operaciones se ejecutan localmente. El probador API contacta con un servidor remoto y puede verse limitado por CORS. JWT Decoder no verifica firmas. SQL Playground es demostrativo, no ejecuta SQL real. IP Address Info clasifica rangos reservados en local: no da geolocalización. Password Strength es orientativo (no usa diccionarios). El formato de AES Encrypt (`dtb1.…`) es propio y no es compatible con OpenSSL. HTML Validator no sustituye al validador oficial del W3C. Google Fonts se solicita externamente; elimina el `@import` CSS para evitarlo.
+La mayoría de operaciones se ejecutan localmente. El probador API contacta con un servidor remoto y puede verse limitado por CORS. JWT Decoder no verifica firmas. SQL Playground es demostrativo, no ejecuta SQL real. IP Address Info clasifica rangos reservados en local: no da geolocalización. Password Strength es orientativo (no usa diccionarios). El formato de AES Encrypt (`dtb1.…`) es propio y no es compatible con OpenSSL. HTML Validator no sustituye al validador oficial del W3C. Las fuentes (DM Sans, DM Mono y Manrope) están incluidas en la app (`src/assets/fonts`, licencia OFL): no se pide nada a Google Fonts. Un bucle infinito en JavaScript Playground o un documento enorme pueden congelar la pestaña (las herramientas aún se ejecutan en el hilo principal). Markdown Preview escapa el HTML y neutraliza enlaces `javascript:`/`data:` salvo que actives «Permitir HTML».
 
-**Seguridad:** JSON Schema (Ajv) compila los esquemas con `new Function`, así que no funcionaría bajo una CSP sin `unsafe-eval`. JavaScript Playground ejecuta el código en un iframe con `sandbox="allow-scripts"` y CSP que bloquea la red por defecto; aun así, un bucle infinito puede congelar la pestaña. Markdown Preview escapa el HTML y neutraliza enlaces `javascript:`/`data:` salvo que actives «Permitir HTML».
+## Seguridad y cabeceras
+`public/_headers` define, para Cloudflare Pages:
+
+- **CSP estricta** en toda la app: sin scripts en línea ni de terceros (`script-src 'self' 'unsafe-eval'`), `object-src 'none'`, `base-uri 'self'`, `frame-ancestors 'none'`, fuentes solo propias. Más `nosniff`, `Referrer-Policy: no-referrer`, `Permissions-Policy` y `COOP`.
+- **`'unsafe-eval'`** está permitido por un único motivo: JSON Schema (Ajv) compila los esquemas con `new Function`. Si algún día se sustituye por un validador sin `eval`, se puede quitar.
+- **`connect-src https:` y `localhost`**: el probador de API llama a la URL que escribas; es la única excepción a «nada sale del navegador». Las imágenes remotas (`img-src https:`) solo se cargan si tu propio HTML de la vista previa las incluye.
+- **JavaScript Playground** no usa `srcdoc` (heredaría la CSP de la página y no podría ejecutar código): carga `sandbox/run.htm` (sin red) o `sandbox/run-net.htm` (con red) en un iframe, cada una con su propia CSP y la directiva `sandbox allow-scripts` (origen opaco: sin acceso a la app, cookies ni almacenamiento), y recibe el código por `postMessage`. El aislamiento se da en la cabecera y no con el atributo `sandbox` del iframe porque Chromium no pasa por el service worker las navegaciones de un iframe con ese atributo (sin conexión no cargaría). Si la página no está aislada, se niega a ejecutar nada. En `npm run dev`/`preview` el plugin de `build/headers.ts` aplica esas mismas cabeceras. Los `.htm` llevan esa extensión a propósito: Cloudflare redirige los `.html` a su versión sin extensión y la redirección rompería la regla y el service worker.
+- **Caché:** `/assets/*` inmutable (nombres con huella) y `/sw.js` siempre revalidado.
 
 Licencia MIT.

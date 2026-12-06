@@ -1,271 +1,152 @@
-DevTools Toolbox – Hoja de ruta
-Basada en el catálogo de AppFull.md (unas 170 utilidades) y en el estado actual del proyecto (las 30 herramientas de la v1.0.0 ya están en la app).
-1. Punto de partida
-Ya implementado (v1.0.0): las 30 herramientas prioritarias de AppFull.md, favoritos, recientes, tema claro/oscuro y PWA básica.
-Limitaciones detectadas en el código actual:
-• Varias herramientas son versiones mínimas: Hash solo hace SHA-256, UUID solo v4, SQL Playground no ejecuta SQL, CSV y XML son conversores básicos, Cron Helper no explica en lenguaje natural.
-• El atajo ⌘ K aparece en el buscador, pero no tiene lógica asociada.
-• App.tsx y tools.ts están escritos en líneas muy largas y con todo en un solo archivo. Cada herramienta nueva obliga a tocar 3 o 4 sitios, y esto no escala a 100+ herramientas.
-• El bundle ya pesa unos 505 kB (aviso de Vite). Añadir librerías sin dividir el código lo empeorará.
-2. Criterios de viabilidad
-Prioricé cada herramienta con estas preguntas:
-1.  ¿Funciona 100 % en el navegador, sin backend? (Sí = más viable.)
-2.  ¿Necesita librería externa? Ninguna, una ligera, o una pesada (WASM).
-3.  ¿Esfuerzo? S (menos de 2 h), M (medio día), L (1–3 días).
-4.  ¿Valor para el usuario? Herramientas de uso diario primero.
-5.  ¿Privacidad? Nada de guardar contraseñas, claves privadas ni tokens. MD5 y SHA-1 se muestran marcados como no recomendados para seguridad.
-3. Resumen de fases
-Fase
-Objetivo
-Herramientas
-Esfuerzo estimado
-0
-Base técnica y refactor
-–
-2–3 días
-1
-Completar las 30 herramientas actuales
-~10 mejoras
-1 semana
-2
-Herramientas simples sin dependencias
-~60
-2–3 semanas
-3
-Herramientas con librería ligera (carga diferida)
-~25
-2–3 semanas
-4
-Funciones transversales (Ctrl+K, historial, workspace…)
-12 funciones
-1–2 semanas
-5
-Herramientas que requieren backend
-~5
-Opcional
-Las fases 2 y 4 pueden avanzar en paralelo una vez terminada la fase 0.
-4. Fase 0 – Base técnica (hacer primero)
-Sin esto, cada herramienta nueva sale más cara que la anterior.
-• Registro de herramientas modular: una carpeta src/tools/<id>.tsx por herramienta, que exporte { id, name, desc, category, icon, sample, run }. Un registry.ts las recoge todas. Añadir una herramienta pasa a ser añadir un archivo.
-• Carga diferida: React.lazy por herramienta para bajar el bundle inicial por debajo de 500 kB y que las librerías de la fase 3 no pesen en la carga.
-• Separar App.tsx en componentes (Sidebar, Explorer, ToolWorkspace) y formatear el código para poder mantenerlo.
-• Plantillas de interfaz: un componente genérico "entrada → salida" para el 80 % de herramientas y paneles personalizados para las visuales (generadores CSS, paleta de colores…).
-• Pruebas: Vitest para la lógica pura de cada herramienta (entrada de ejemplo → salida esperada).
-• Categorías definitivas: alinearlas con la estructura propuesta en AppFull.md (JSON & XML, HTML/CSS/JS, Security, Network & HTTP, Date & Time, Database, Git & Dev, Design).
-• Revisar public/sw.js para confirmar que el modo offline cachea los archivos con hash de Vite.
-Resultado: una app que crece añadiendo archivos, no editando uno gigante.
-5. Fase 1 – Completar las herramientas existentes
-Mejoras de alto valor y bajo coste, casi todas con la Web Crypto API nativa (sin librerías).
-Herramienta
-Mejora
-Esfuerzo
-JSON Formatter
-Indentación configurable, validación con línea y columna, minificar
-S
-JSON Viewer
-Vista en árbol expandible
-M
-Hash Generator
-SHA-1, SHA-384, SHA-512 (Web Crypto); MD5 con aviso de "no recomendado"
-S
-Hash Checker + HMAC
-Comprobar un hash y generar HMAC SHA-256/512
-S
-UUID Generator
-UUID v7 y generación en lote
-S
-Base64
-Separar codificar/decodificar y admitir archivos
-S
-Cron Helper
-Explicar expresiones en lenguaje natural y mostrar próximas ejecuciones
-M
-Timestamp Converter
-Segundos/milisegundos, zonas horarias
-S
-Case Converter
-Añadir camelCase, PascalCase, snake_case, kebab-case
-S
-JWT Decoder
-Mostrar fechas de exp/iat/nbf y estado de caducidad (JWT Inspector)
-S
-6. Fase 2 – Herramientas simples, sin dependencias
-Lógica pura en JavaScript. Son las más viables: rápidas de hacer, rápidas de probar y no añaden peso.
-Texto (14): Text Counter, Text Sorter, Duplicate Remover, Line Break Converter (LF/CRLF), Whitespace Cleaner, Text Reverser, Slug Generator, String Escape, Text Extractor (correos, URLs, teléfonos), Lorem Ipsum, Random Number, HTML Entities, Unicode Converter, Password Strength.
-Conversiones y cálculo (14): Hex/Binary/Number Base Converter, Byte Converter, Percentage Calculator, Unit Converter, CSS Units Converter, Aspect Ratio, Resolution y DPI/PPI, Data Transfer Calculator, Color Temperature, Punycode (con URL nativa).
-Fechas (9): Date Calculator, Date Difference, Timezone Converter (con Intl), ISO 8601, Epoch Converter, Unix Time Now, Working Days, Leap Year, Cron Parser.
-Redes y referencia (9): Query String Builder, IPv4/IPv6 Converter, IP Address Info (local), User-Agent Parser, HTTP Headers Analyzer, MIME Type Lookup, Port Reference, DNS Record Reference, ampliar HTTP Status Codes al catálogo completo.
-Diseño y CSS (13): Color Picker, Color Palette, Box Shadow, Border Radius, Flexbox Generator, Grid Generator, CSS Filter, CSS Specificity Calculator, CSS Selector Tester, CSS Minifier, SVG Placeholder, SVG to Data URI, Image Base64 / Data URI / Image Dimensions (con FileReader y Image).
-Git y desarrollo (9): Git Cheat Sheet, Git Command Builder, Commit Message Builder, Semantic Versioning, License Selector, README Generator, Changelog Generator, Package.json Inspector, Meta Tags Generator.
-Bases de datos (5): SQL Minifier, INSERT Generator, CREATE TABLE Generator, SQL Data Generator, Connection String Builder.
-Orden sugerido dentro de la fase: primero las de uso diario (texto, fechas, conversiones), después las de referencia (puertos, MIME, DNS) y al final los generadores visuales, que son los que más trabajo de interfaz llevan.
-7. Fase 3 – Herramientas con librería ligera
-Todas con carga diferida (React.lazy + import()), de modo que solo se descargan al abrir la herramienta.
-Herramienta
-Librería sugerida
-Esfuerzo
-Notas
-YAML Formatter / YAML ↔ JSON
-yaml
-S
-Muy demandada
-JSONPath Tester
-jsonpath-plus
-S
+# DevTools Toolbox – Hoja de ruta (revisión 2, tras la fase 0 · v1.4.1)
 
-JSON Schema Validator
-ajv
-M
+Producción: https://devtools-dgh.pages.dev/
 
-XML Formatter / XML ↔ JSON real
-fast-xml-parser
-S
-Sustituye el conversor básico
-CSV ↔ JSON real
-papaparse
-S
-Soporta comillas y delimitadores
-Markdown ↔ HTML
-marked, turndown
-S
+La **fase 0 (saneamiento) está hecha** y verificada: instalación limpia con `npm ci`, formato, tipos, 312 pruebas y build, más un recorrido en Chromium real (CSP, fuentes, Playground, modo sin conexión). Lo que queda son las fases A, B y C, ajustadas con lo aprendido al ejecutarla. El detalle de cambios está en `CHANGELOG.md`.
 
-Text Diff / Git Diff Viewer
-diff
-M
-Vista lado a lado
-QR Code Generator
-qrcode
-S
+## 1. Punto de partida (medido, no supuesto)
 
-Barcode Generator
-jsbarcode
-S
+| Indicador | Valor |
+|---|---|
+| Versión / herramientas | 1.4.1 · 117 herramientas en 12 categorías (10 marcadas como sensibles) |
+| Pruebas | **312** pasan (12 archivos, ≈35 s). Antes: 261 |
+| CI | GitHub Actions (formato, tipos, pruebas, build) + Dependabot |
+| Typecheck / build | Sin errores · build en ≈2 s |
+| Auditoría npm (producción) | 0 vulnerabilidades |
+| Trozo de entrada | 522 kB (181 kB gzip); presupuesto bajado de 620 a 540 kB |
+| Código de herramientas | 12 archivos por tema en `src/tools/defs/` (antes 25), formateados con Prettier |
+| Peticiones a terceros | Ninguna al arrancar ni al usar las herramientas (salvo el API Tester, por diseño) |
+## 2. Hallazgos de la revisión 1 y su estado
 
-JS / CSS Formatter y Minifier
-prettier/standalone o terser
-M
-Prettier pesa: solo con carga diferida
-HTML Validator
-analizador propio o html-validate
-M
+| Hallazgo | Estado |
+|---|---|
+| Text Extractor cuadrático (300 KB ≈ 46 s) | ✅ Corregido (≈ 1 ms) con prueba de regresión que falla con el código antiguo |
+| Sin Web Workers (las herramientas bloquean la pestaña) | ⏳ Fase B |
+| Errores técnicos con anidamiento extremo | ✅ Mensaje comprensible central (`src/lib/errors.ts`) |
+| Google Fonts externo | ✅ Fuentes propias, precacheadas para el modo sin conexión |
+| Sin cabeceras de seguridad | ✅ `public/_headers` con CSP estricta. ⚠️ **Falta comprobarlo ya desplegado** (ver «Pendiente tras el despliegue») |
+| `public/sw.js` obsoleto | ✅ Eliminado |
+| Líneas muy largas, sin formato, `defs/` por origen | ✅ Prettier + `.editorconfig`; 25 archivos → 12 |
+| Sin CI, sin Dependabot, dependencias de desarrollo en `dependencies` | ✅ Hecho; `engines` y `.nvmrc` |
+| Cinco herramientas sin prueba propia | ✅ Añadidas |
 
-JavaScript Playground
-iframe aislado con sandbox o Web Worker
-M
-Sin librería, pero requiere cuidado de seguridad
-SVG Optimizer
-svgo (build de navegador)
-M
+**Hallazgos nuevos que aparecieron al ejecutar la fase 0**
 
-Favicon Generator
-canvas nativo
-M
-Varios tamaños en un ZIP (fflate)
-RSA Key Generator, AES Encrypt/Decrypt
-Web Crypto (sin librería)
-M
-Todo local; no guardar claves
-Certificate Inspector (X.509), SSH Key Inspector
-pkijs / asn1js
-L
-Solo certificados que suba el usuario
-SQL Playground real
-sql.js (SQLite en WASM)
-L
-~1 MB, imprescindible la carga diferida. Habilita SQL to JSON/CSV y SQL Schema Viewer
+1. **La librería `yaml` podía cerrar el proceso entero** (falta de memoria al compilar una regex) con ≈ 900 niveles de anidamiento, a veces solo en el segundo intento. Se rechaza de antemano a partir de 400 niveles (`src/tools/lib/depth.ts`). Conviene revisar si otras librerías (Prettier, Terser, SVGO) tienen un fallo parecido: la fase B de Workers lo contendría por diseño (un fallo mata el Worker, no la pestaña).
+2. **El service worker trataba los iframes como la app:** sin conexión devolvía el `index.html` y, con conexión, sobrescribía el `index.html` guardado. Corregido con prueba.
+3. **Una CSP estricta rompe el JavaScript Playground**, porque un iframe `srcdoc` hereda la política de la página. Se rediseñó con páginas propias (`sandbox/run.htm`, `run-net.htm`) y su propia política.
+4. **Chromium no pasa por el service worker las navegaciones de un iframe con atributo `sandbox`**, así que el Playground no cargaba sin conexión. El aislamiento se da ahora con la directiva CSP `sandbox` de la respuesta, y la página se niega a ejecutar si no está aislada.
+5. **Cloudflare redirige los `.html` a su versión sin extensión**, lo que rompe tanto la regla de cabeceras como el service worker: por eso las páginas del sandbox son `.htm`.
 
+### Pendiente tras el despliegue (5 minutos)
 
+Ejecutar los `curl` del README (sección «Publicar en Cloudflare Pages»): que `/sandbox/run.htm` devuelva **una sola** CSP que empiece por `sandbox allow-scripts`, sin redirección. Se probó con un servidor local que imita la semántica documentada de `_headers`, no con Cloudflare real.
 
+### Brechas frente al catálogo (`AppFull.md`)
 
-Primero: YAML, CSV, XML, JSONPath, QR y Markdown (valor alto, esfuerzo bajo). Después: SQL Playground real, que es la herramienta más visible que hoy es solo demostrativa.
-8. Fase 4 – Funciones transversales
-De la sección 13 de AppFull.md, ordenadas por viabilidad.
-Función
-Estado
-Esfuerzo
-Quick Search / Ctrl+K
-El atajo es solo visual
-M
-Keyboard Shortcuts (ejecutar, copiar, cambiar herramienta)
-Pendiente
-S
-Export (TXT, JSON, CSV)
-Solo TXT
-S
-History (últimas operaciones con su entrada/salida)
-Solo se guardan las herramientas recientes
-M
-Favorites
-Hecho
-–
-Dark/Light Mode
-Hecho
-–
-Offline Mode (PWA)
-Básico; revisar caché
-S
-Code Snippets
-Pendiente
-M
-Workspace (configuración y proyectos en IndexedDB)
-Pendiente
-L
-Multi-tool (varias conversiones a la vez)
-Pendiente
-L
-Clipboard Tools (con permiso explícito)
-Pendiente
-M
-Batch Processing (varios archivos)
-Pendiente
-L
-Regla de privacidad: el historial y los snippets no deben guardar contenido de herramientas de seguridad (contraseñas, JWT, claves). Deben poder desactivarse y borrarse con un botón.
-9. Fase 5 – Requieren backend (opcionales)
-Todas pueden resolverse con Cloudflare Pages Functions / Workers, que encajan con el despliegue actual y tienen plan gratuito.
-Herramienta
-Motivo
-Alternativa sin backend
-Webhook Inspector
-Necesita un endpoint público que reciba peticiones (Worker + KV o Durable Object)
-Ninguna
-API Request Tester completo
-CORS bloquea muchas APIs
-Proxy en un Worker, con límites de uso y sin guardar peticiones
-IP Address Info (geolocalización, IP propia)
-Datos externos
-Solo análisis local de IPv4/IPv6
-Consultas DNS reales
-CORS
-DNS sobre HTTPS de un proveedor que lo permita (a verificar antes de implementar)
-Gzip/Brotli Inspector
-Brotli no tiene soporte nativo estable en el navegador
-Gzip y Deflate con DecompressionStream (viable en fase 3)
-Recomendación: dejar esta fase para el final, o no hacerla. Un proxy abierto tiene riesgos de abuso y de privacidad.
-10. Calendario orientativo
-Semana
-Contenido
-1
-Fase 0 (refactor, registro modular, carga diferida, pruebas)
-2
-Fase 1 (mejoras de las 30 actuales)
-3–5
-Fase 2 (texto, conversiones, fechas) y Ctrl+K
-6–8
-Fase 2 (CSS, referencia, Git) y Fase 3 (YAML, CSV, XML, QR, Markdown)
-9–10
-Fase 3 (SQL Playground real, criptografía, JS/CSS formatters)
-11–12
-Fase 4 (historial, snippets, workspace) y pulido
-Las estimaciones son para una persona trabajando a tiempo parcial. Cada herramienta debería publicarse en cuanto esté lista, sin esperar al final de la fase.
-11. Definición de "herramienta terminada"
-• Funciona sin conexión y sin enviar datos fuera del navegador (salvo las de la fase 5).
-• Tiene muestra inicial, botón de copiar y exportar, y mensajes de error claros.
-• Tiene al menos una prueba con entrada de ejemplo y salida esperada.
-• Aparece en el buscador, con la categoría correcta.
-• Se ve bien en móvil.
-• Si maneja datos sensibles, no los guarda ni en historial ni en localStorage.
-12. Riesgos
-• Tamaño del bundle: mitigado con carga diferida desde la fase 0.
-• Alcance: son ~140 herramientas pendientes. Publicar por lotes pequeños y descartar las de poco uso (por ejemplo Color Temperature, Resolution Calculator) si el tiempo aprieta.
-• Dependencias con latest: fijar versiones antes de añadir librerías, para que una actualización mayor no rompa el build como ya ocurrió.
-• Seguridad: JavaScript Playground y HTML Live Preview deben usar siempre iframes con sandbox.
+Sin cambios: SQL Playground real y derivados, Certificate/SSH Key Inspector, Gzip/Brotli Inspector, Scientific Calculator, Cron Builder visual, Regex Generator, Multi-tool, Batch Processing, Workspace, Webhook Inspector.
+## 3. Resumen de fases
+
+| Fase | Objetivo | Esfuerzo | Versión |
+|---|---|---|---|
+| 0 | Saneamiento | ✅ hecho | 1.4.1 |
+| A | Cerrar el catálogo (SQL real, certificados, gzip, calculadora) | 2–3 semanas | 1.5 |
+| B | Robustez y rendimiento (Workers, entrada ligera, pruebas en navegador) | 2–3 semanas | 1.6 |
+| C | Flujos de trabajo (encadenar herramientas, workspace, lotes, enlaces) | 2–3 semanas | 1.7 |
+| D | Backend opcional | Solo bajo demanda | — |
+
+Las fases B y C pueden solaparse. La A es independiente de ambas.
+## 4. Fase 0 – Saneamiento ✅ (v1.4.1)
+
+| Tarea | Resultado |
+|---|---|
+| Regex del extractor + prueba de regresión | ✅ 46 s → ≈ 1 ms |
+| Prueba de rendimiento para **todas** las herramientas (300 KB) | ✅ `robustness.test.ts` (límite holgado de 6 s: detecta regresiones cuadráticas, no milisegundos) |
+| Mensaje comprensible para el anidamiento excesivo | ✅ `friendlyError` + protección de profundidad en YAML |
+| Fuentes autoalojadas | ✅ Subconjunto latino, 4 archivos ≈ 91 kB en el núcleo del service worker |
+| `_headers` con CSP | ✅ Decisión: **se mantiene `'unsafe-eval'`** por Ajv (documentada). Alternativa futura: validador sin `eval` |
+| Borrar `public/sw.js` | ✅ |
+| Prettier + `.editorconfig` + reformateo | ✅ Un único paso mecánico |
+| Reorganizar `defs/` | ✅ 12 archivos; catálogo idéntico (mismo conjunto y orden de 117 herramientas, comprobado) |
+| CI, `.nvmrc`, `devDependencies`, Dependabot | ✅ |
+| `ENTRY_BUDGET` 620 → 540 kB | ✅ |
+| Pruebas de las 5 herramientas sin ellas | ✅ |
+
+**Extras que surgieron:** reescritura del sandbox del Playground, corrección del service worker para iframes, comprobación de «cero peticiones a CDNs» en el test del build, metadatos con la URL pública y `id` del manifiesto.
+## 5. Fase A – Cerrar el catálogo (v1.5)
+
+| Herramienta | Enfoque | Esfuerzo |
+|---|---|---|
+| **SQL Playground real** | `sql.js` (SQLite en WASM, ≈1 MB, carga diferida) ejecutado en un Worker. Hay que añadir el `.wasm` a la lista del service worker y `'wasm-unsafe-eval'` a `script-src` en `public/_headers` (y actualizar `build/headers.test.ts`, que hoy fija la política). Con Worker, `worker-src 'self' blob:` ya está permitido. Desbloquea SQL→JSON, SQL→CSV y Schema Viewer | L |
+| SQL → JSON / CSV / Schema Viewer | Reutilizan el motor anterior | S–M |
+| SSH Key Inspector | Análisis manual del formato de clave pública (sin librería); huella SHA-256 con Web Crypto | S |
+| Certificate Inspector (X.509) | Solo certificados públicos en PEM; analizador DER propio o `pkijs`/`asn1js` diferido. Rechazar claves privadas aprovechando `privacy.ts` | M–L |
+| Gzip/Brotli Inspector | `DecompressionStream` para gzip/deflate y lectura manual de la cabecera gzip (nombre, fecha, SO). Brotli: verificar el soporte real de los navegadores antes de prometerlo | M |
+| Scientific Calculator | Analizador de expresiones propio (nunca `eval`) con funciones, constantes y precisión configurable | M |
+| Cron Builder visual | Convertir Cron Helper en bidireccional: campos → expresión y expresión → explicación | S–M |
+| Regex Generator | **Recomendación: descartar tal como está en el catálogo** (generar patrones desde ejemplos da resultados poco fiables). Sustituir por una biblioteca de patrones comunes dentro del Regex Tester | S |
+
+Orden sugerido: SSH Key → gzip → Cron Builder → SQL real y derivados → Certificate Inspector → calculadora.
+
+## 6. Fase B – Robustez y rendimiento (v1.6)
+
+| Tarea | Detalle | Esfuerzo |
+|---|---|---|
+| **Ejecución en Workers** | Además de no congelar la pestaña, contiene los fallos duros (como el cierre del proceso que provocaba `yaml`): muere el Worker, no la página. Un envoltorio `runInWorker` con tiempo máximo (≈10 s) y botón «Cancelar» para las herramientas pesadas: minificadores, formateadores, extractor, diff, SQL, esquema. JS Playground ya tiene iframe aislado; añadir un tiempo límite | M–L |
+| **Definiciones diferidas** | Índice ligero (id, nombre, descripción, categoría, palabras clave) en la entrada y `run` cargado bajo demanda con `import.meta.glob` no ansioso. Medir antes con un visualizador de bundle; no se promete una cifra, pero la entrada hoy incluye el código de las 117 herramientas | M |
+| **Pruebas en navegador real** | Playwright contra `vite preview` (el plugin de `build/headers.ts` ya le da las cabeceras del sandbox). Guion natural: las 18 comprobaciones hechas a mano en la fase 0 (arranque sin errores de CSP, cero peticiones externas, fuentes locales, JSON Schema bajo CSP, Playground con y sin red, aislamiento, segunda ejecución, sin conexión, fallo cerrado del runner) más viewport móvil | M |
+| **Prueba de «cero peticiones externas»** | Ya se comprobó a mano en la fase 0 (solo el origen propio) y el test del build impide referencias a CDNs; falta dejarla automatizada en Playwright. Es el argumento de privacidad del proyecto convertido en prueba | S |
+| Accesibilidad automática | `axe-core` en las pruebas de interfaz y Lighthouse CI (PWA, accesibilidad, rendimiento) | S–M |
+| Tamaño del modo offline | Mostrar en Ajustes cuánto ocupa cada paquete (TypeScript, SVGO, SQL…) y permitir fijar solo los que se quieren | M |
+
+## 7. Fase C – Flujos de trabajo (v1.7)
+
+| Función | Enfoque | Esfuerzo |
+|---|---|---|
+| **Encadenar herramientas** («Multi-tool» reinterpretado) | Botón «Abrir resultado en…» que envía la salida a otra herramienta, apoyado en `detect.ts`. Después, cadenas guardadas (por ejemplo Base64 → JSON → Formatter). Más útil y mucho más barato que ejecutar varias conversiones a la vez | M, luego L |
+| **Workspace en IndexedDB** | Mover historial y snippets desde `localStorage` (síncrono, ≈5 MB), con copia de seguridad/restauración completa y ajustes por herramienta. Mantener la regla de no guardar contenido sensible | L |
+| **Procesamiento por lotes** | Varios archivos → resultado en ZIP con `fflate` (ya es dependencia) para las 5 herramientas con `fileInput` | M–L |
+| **Enlaces compartibles** | Entrada comprimida en el *hash* de la URL (nunca se envía al servidor), desactivado por defecto y bloqueado para herramientas sensibles | M |
+| Decisión pendiente: idiomas | La interfaz está solo en español, con nombres de herramienta en inglés. Si se busca público internacional, extraer cadenas antes de que el catálogo crezca más. Si no, dejarlo escrito como decisión | – |
+
+## 8. Fase D – Backend (opcional)
+
+Se mantiene la recomendación anterior: no hacerla salvo demanda real. Webhook Inspector no tiene alternativa sin backend; un proxy abierto para el API Tester trae riesgo de abuso y privacidad. Si se hace: Cloudflare Worker, con límites de uso, sin guardar peticiones y con la privacidad documentada.
+
+## 9. Calendario orientativo (tiempo parcial)
+
+| Semana | Contenido |
+|---|---|
+| 0 | Comprobar las cabeceras ya desplegadas (los `curl` del README) |
+| 1–2 | Fase A: SSH Key, gzip, Cron Builder y comienzo del SQL real |
+| 3–4 | Fase A: SQL real y derivados, Certificate Inspector |
+| 5–6 | Fase B: Workers y pruebas en navegador (Playwright) |
+| 7 | Fase B: definiciones diferidas y accesibilidad automática |
+| 8–10 | Fase C: encadenado, workspace, lotes, enlaces |
+
+Publicar cada herramienta al terminarla, no al final de la fase.
+
+## 10. Definición de «herramienta terminada» (ampliada)
+
+- Funciona sin conexión y sin enviar datos fuera del navegador (salvo el API Tester).
+- Muestra inicial, copiar, exportar y mensajes de error claros (sin trazas técnicas).
+- Al menos una prueba con entrada y salida esperada.
+- **Pasa la prueba de rendimiento genérica (entrada de 300 KB sin bloquear >1 s o ejecutándose en un Worker).**
+- Aparece en el buscador, con la categoría y las palabras clave correctas.
+- Se ve bien en móvil y no introduce fallos de accesibilidad automáticos.
+- Si maneja datos sensibles, `sensitive: true` y nunca va a historial ni snippets.
+
+## 11. Riesgos
+
+- **Cabeceras sin probar en Cloudflare real:** la semántica (orden, suma con coma, `!`) se verificó contra la documentación y un servidor local equivalente, pero no contra el despliegue. Si falla, el Playground deja de funcionar de forma visible (no insegura). Comprobar tras desplegar.
+- **`'unsafe-eval'` en la CSP** (por Ajv): decisión consciente y documentada; reduce, pero no elimina, el valor de la CSP frente a un XSS. Retirarlo exige otro validador de JSON Schema (sus mensajes están traducidos y probados con Ajv: es un cambio con coste).
+- **`connect-src https:`** es necesario para el API Tester, así que la CSP no impide la exfiltración desde un XSS; la defensa real sigue siendo no tener inyección (React escapa, las vistas previas están aisladas).
+- **Peso del modo offline:** TypeScript (893 kB) y SVGO (560 kB) ya suman más de 1,4 MB; `sql.js` añadirá ≈1 MB. Medir y dejar elegir paquetes.
+- **Versiones muy nuevas** (TypeScript 7, Vite 8, Vitest 5, marked 18): el CI y Dependabot agrupado mitigan, pero conviene revisar los PR de actualizaciones mayores.
+- **Hilo principal:** hasta la fase B, un documento enorme o un bucle infinito en el Playground siguen congelando la pestaña (el presupuesto de 6 s de las pruebas es una red de seguridad, no una garantía de fluidez: minificar 300 KB tarda ≈ 1 s).
+- **Privacidad del historial:** se guarda en claro en `localStorage` y el detector de secretos es heurístico (puede tener falsos negativos). Considerar «historial desactivado por defecto» o un aviso en el primer uso (hoy `recordHistory` es `true`).
+- **Alcance:** el catálogo está casi cerrado; el mayor riesgo pasa a ser el mantenimiento. Priorizar la B sobre más herramientas.
+
+## 12. Limitaciones de este análisis
+
+Las pruebas unitarias y de integración corren en Node (y jsdom). El recorrido en Chromium real (18 comprobaciones) se hizo a mano contra el build servido con un servidor que imita `_headers`; no forma parte del repositorio todavía (es el primer entregable de la fase B). Los tiempos de regex y de herramientas se midieron en Node. No se probó en Firefox ni Safari (en particular, el comportamiento del service worker con iframes y la directiva `sandbox` de la CSP). La cobertura del catálogo se calculó por coincidencia de nombres y revisión manual.
