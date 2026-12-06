@@ -1,0 +1,10 @@
+dist
+node_modules
+coverage
+package-lock.json
+*.tsbuildinfo
+# El CSS de la app está minificado a mano; reformatearlo generaría un diff enorme sin valor.
+src/styles.css
+# Documentación y datos: no se formatean automáticamente.
+*.md
+public
