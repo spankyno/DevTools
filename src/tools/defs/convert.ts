@@ -445,5 +445,51 @@ const tools: ToolDef[] = [
         .join('\n');
     },
   },
+  {
+    id: 'calculator',
+    name: 'Scientific Calculator',
+    desc: 'Calculadora científica por líneas: funciones, variables, ans, factorial y modo grados/radianes.',
+    category: 'Conversión y cálculo',
+    icon: '∑',
+    sample:
+      '# Una expresión por línea. «ans» es el resultado anterior.\n' +
+      '2 + 3 * 4\n' +
+      'sqrt(144) + 3^2\n' +
+      'sin(pi / 6)\n' +
+      'ln(e^2)\n' +
+      'r = 5\n' +
+      'pi * r^2\n' +
+      '10! / (3! * 7!)\n' +
+      'ans * 2\n' +
+      'comb(52, 5)\n' +
+      '0.1 + 0.2',
+    inputLabel: 'Expresiones (una por línea)',
+    options: [
+      {
+        id: 'angle',
+        label: 'Ángulos',
+        type: 'select',
+        default: 'rad',
+        choices: [
+          { value: 'rad', label: 'Radianes' },
+          { value: 'deg', label: 'Grados' },
+        ],
+      },
+      { id: 'precision', label: 'Cifras significativas', type: 'number', default: 12, min: 1, max: 17 },
+    ],
+    live: 300,
+    hint: 'Operadores: + - * / % ^ (o **) y ! (factorial). Multiplicación implícita de izquierda a derecha: 2pi = 2*pi, pero 1/2pi = (1/2)*pi. Constantes: pi, e, tau, phi. Funciones: sin, cos, tan, asin, acos, atan, atan2, sinh, cosh, tanh, asinh, acosh, atanh, sqrt, cbrt, abs, exp, ln, log, log2, log10, pow, floor, ceil, trunc, sign, round, min, max, sum, avg, hypot, mod, gcd, lcm, fact, comb, perm, rad, deg.',
+    tip: 'Nunca usa eval: el análisis es propio y todo ocurre en tu navegador. Los números son decimales de doble precisión (≈ 15–17 cifras): 0.1 + 0.2 se muestra como 0.3 gracias a las cifras significativas, pero no es aritmética exacta.',
+    async run(input, _e, o) {
+      const { evaluate, MAX_LINES } = await import('../lib/calc');
+      const lines = evaluate(input, { angle: o.angle === 'deg' ? 'deg' : 'rad', precision: Number(o.precision) || 12 });
+      if (!lines.length) throw new Error('Escribe una expresión, p. ej. 2 + 3 * 4 (máximo ' + MAX_LINES + ' líneas).');
+      return lines
+        .map((l) =>
+          !l.ok ? (l.source ? `${l.source}   ⚠ ${l.text}` : l.text) : l.assign ? `${l.source}   →  ${l.text}` : `${l.source} = ${l.text}`,
+        )
+        .join('\n');
+    },
+  },
 ];
 export default tools;

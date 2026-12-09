@@ -101,16 +101,3 @@ describe('gradient (CSS Gradient Generator)', () => {
     expect(await run('gradient', '#000', '#fff', { angle: Number.NaN })).toContain('linear-gradient(0deg');
   });
 });
-
-describe('sql-play (SQL Playground, aún demostrativo)', () => {
-  it('no finge ejecutar SQL: devuelve la consulta y lo dice claramente', async () => {
-    const out = await run('sql-play', 'DROP TABLE users;');
-    expect(out).toMatch(/no ejecuta SQL/i);
-    expect(out).toContain('DROP TABLE users;');
-  });
-  it('su descripción y su consejo son honestos (hasta que haya un motor real)', () => {
-    const t = toolById.get('sql-play')!;
-    expect(t.desc).toMatch(/demostrativ/i);
-    expect(t.tip).toMatch(/no ejecuta/i);
-  });
-});

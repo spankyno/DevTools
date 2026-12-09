@@ -1,6 +1,7 @@
 import type { ToolDef } from '../types';
 import { DAY, DIAS, addDays, addMonths, dayOfYear, fmtYmd, isLeap, isoWeek, parseYmd, validZone, zonedTimeToUtc } from '../lib/dates';
 import { describeCron, nextRuns, parseCron } from '../lib/cron';
+import type { CronFreq } from '../lib/cronbuild'; // el constructor se carga bajo demanda (ver run)
 
 // ───────────── dates ─────────────
 const longDate = (d: Date) => new Intl.DateTimeFormat('es-ES', { dateStyle: 'full', timeZone: 'UTC' }).format(d);
@@ -461,6 +462,96 @@ const tools1: ToolDef[] = [
           ? runs.map((r, i) => `  ${String(i + 1).padStart(2)}. ${f.format(r)}`)
           : ['  (no hay ejecuciones en los próximos 8 años)']),
       ].join('\n');
+    },
+  },
+  {
+    id: 'cron-builder',
+    name: 'Cron Expression Builder',
+    desc: 'Construye una expresión cron eligiendo la frecuencia; la explica y da las variantes Quartz y AWS.',
+    category: 'Fecha y hora',
+    icon: '◵',
+    sample: '',
+    noInput: true,
+    options: [
+      {
+        id: 'freq',
+        label: 'Frecuencia',
+        type: 'select',
+        default: 'weekdays',
+        choices: [
+          { value: 'minutes', label: 'Cada N minutos' },
+          { value: 'hours', label: 'Cada N horas (en el minuto indicado)' },
+          { value: 'daily', label: 'Cada día' },
+          { value: 'weekdays', label: 'De lunes a viernes' },
+          { value: 'weekly', label: 'Días de la semana a elegir' },
+          { value: 'monthly', label: 'Un día de cada mes' },
+          { value: 'yearly', label: 'Un día de cada año' },
+        ],
+      },
+      { id: 'interval', label: 'Cada N (minutos u horas)', type: 'number', default: 15, min: 1, max: 59 },
+      { id: 'hour', label: 'Hora (0–23)', type: 'number', default: 9, min: 0, max: 23 },
+      { id: 'minute', label: 'Minuto (0–59)', type: 'number', default: 0, min: 0, max: 59 },
+      { id: 'd1', label: 'Lunes', type: 'checkbox', default: true },
+      { id: 'd2', label: 'Martes', type: 'checkbox', default: false },
+      { id: 'd3', label: 'Miércoles', type: 'checkbox', default: false },
+      { id: 'd4', label: 'Jueves', type: 'checkbox', default: false },
+      { id: 'd5', label: 'Viernes', type: 'checkbox', default: false },
+      { id: 'd6', label: 'Sábado', type: 'checkbox', default: false },
+      { id: 'd0', label: 'Domingo', type: 'checkbox', default: false },
+      { id: 'dom', label: 'Día del mes (1–31)', type: 'number', default: 1, min: 1, max: 31 },
+      {
+        id: 'month',
+        label: 'Mes',
+        type: 'select',
+        default: '1',
+        choices: [
+          'Enero',
+          'Febrero',
+          'Marzo',
+          'Abril',
+          'Mayo',
+          'Junio',
+          'Julio',
+          'Agosto',
+          'Septiembre',
+          'Octubre',
+          'Noviembre',
+          'Diciembre',
+        ].map((label, i) => ({
+          value: String(i + 1),
+          label,
+        })),
+      },
+      { id: 'count', label: 'Próximas', type: 'number', default: 5, min: 1, max: 20 },
+      {
+        id: 'tz',
+        label: 'Hora',
+        type: 'select',
+        default: 'local',
+        choices: [
+          { value: 'local', label: 'Local del navegador' },
+          { value: 'utc', label: 'UTC' },
+        ],
+      },
+    ],
+    tip: 'Solo cuentan las opciones de la frecuencia elegida (p. ej. «Cada N» solo para minutos u horas). Para analizar una expresión que ya tienes, usa Cron Helper.',
+    async run(_i, _e, o) {
+      const { cronReport } = await import('../lib/cronbuild');
+      const count = Math.min(20, Math.max(1, Math.floor(Number(o.count)) || 5));
+      const days = [1, 2, 3, 4, 5, 6, 0].filter((d) => o['d' + d]);
+      return cronReport(
+        {
+          freq: o.freq as CronFreq,
+          interval: Number(o.interval),
+          minute: Number(o.minute),
+          hour: Number(o.hour),
+          days,
+          dom: Number(o.dom),
+          month: Number(o.month),
+        },
+        count,
+        o.tz === 'utc',
+      );
     },
   },
 ];

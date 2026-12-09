@@ -1029,6 +1029,49 @@ const tools3: ToolDef[] = [
       ].join('\n');
     },
   },
+  {
+    id: 'regex-library',
+    name: 'Regex Library',
+    desc: 'Patrones habituales (correo, URL, IP, UUID, semver, DNI…) con ejemplos que sí y que no encajan.',
+    category: 'Texto',
+    icon: '.*',
+    sample: 'correo',
+    inputLabel: 'Buscar (vacío = todos)',
+    options: [
+      {
+        id: 'style',
+        label: 'Mostrar como',
+        type: 'select',
+        default: 'literal',
+        choices: [
+          { value: 'literal', label: 'Literal /…/flags' },
+          { value: 'string', label: 'new RegExp("…") (barras escapadas)' },
+        ],
+      },
+    ],
+    live: 300,
+    hint: 'Sintaxis de JavaScript. Pruébalos y adáptalos en Regex Tester. Una regex valida la FORMA de un dato, no que exista (un correo, un IBAN o un DNI con formato correcto pueden ser falsos).',
+    async run(input, _e, o) {
+      const { format: formatPattern, search: searchPatterns } = await import('../lib/regexlib');
+      const found = searchPatterns(input);
+      if (!found.length)
+        throw new Error(`Ningún patrón coincide con «${input.trim()}». Prueba con una palabra más corta (correo, ip, fecha, uuid…).`);
+      const style = o.style === 'string' ? 'string' : 'literal';
+      return (
+        found
+          .map((p) =>
+            [
+              p.name,
+              `  ${formatPattern(p, style)}`,
+              `  ${p.desc}`,
+              `  ✓ ${p.valid.map((v) => JSON.stringify(v)).join('   ')}`,
+              `  ✗ ${p.invalid.map((v) => JSON.stringify(v)).join('   ')}`,
+            ].join('\n'),
+          )
+          .join('\n\n') + (found.length > 1 ? `\n\n(${found.length} patrones)` : '')
+      );
+    },
+  },
 ];
 
 export default [...tools0, ...tools1, ...tools2, ...tools3] as ToolDef[];

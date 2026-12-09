@@ -1,6 +1,23 @@
 import type { ToolDef } from '../types';
 import { fromBase64, fromUtf8, toBase64, toHex, utf8, toBase64Url } from '../lib/bytes';
 import { md5 } from '../lib/md5';
+import type { SshKey } from '../lib/ssh'; // el análisis se carga bajo demanda (ver run)
+
+// ───────────── ssh-key ─────────────
+function sshReport(k: SshKey, n: number): string {
+  const row = (label: string, v: string) => `  ${(label + ':').padEnd(15)}${v}`;
+  return [
+    n ? `Clave ${n}` : 'Clave',
+    row('Tipo', `${k.type} (${k.algorithm})`),
+    ...(k.bits ? [row('Tamaño', `${k.bits} bits`)] : []),
+    row('Comentario', k.comment || '(sin comentario)'),
+    ...(k.options ? [row('Opciones', k.options)] : []),
+    row('Huella SHA256', k.sha256),
+    row('Huella MD5', k.md5 + '  (antigua; solo para comparar con sistemas viejos)'),
+    ...k.details.map((d) => `  · ${d}`),
+    ...k.warnings.map((w) => `  ⚠ ${w}`),
+  ].join('\n');
+}
 
 // ───────────── security ─────────────
 const ALGOS = [
@@ -297,6 +314,23 @@ const tools1: ToolDef[] = [
         await crypto.subtle.encrypt({ name: 'AES-GCM', iv: bs(iv), additionalData: bs(utf8(`dtb1.${iter}`)) }, key, bs(utf8(input))),
       );
       return `dtb1.${iter}.${b64u(salt)}.${b64u(iv)}.${b64u(ct)}`;
+    },
+  },
+  {
+    id: 'ssh-key',
+    name: 'SSH Key Inspector',
+    desc: 'Analiza claves públicas SSH: tipo, tamaño, huellas SHA-256/MD5, opciones y avisos.',
+    category: 'Seguridad',
+    icon: '⚷',
+    sample:
+      'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDrBnFuKios1aEkIYTjkvnQQ32JzKJZ+/ctTVIXJr8Kh luis@host\n' +
+      'ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAAAgQDg0BuC1L767FalfvtEXAZt/kgtgn4Fw+CvnEa8u2CxCnsnJ5lFmA/NrDK/kKHX7pcJUDQLrJ8kWWZfjWoOMfIZyPxm8Tds0PIFjq50CDT37gq4r/adHBIJVyvDhSNCCYOskoEUpn0JVchHD/LC77q1N0IwjTzLoQC0IdVutgcGfw== old@laptop',
+    inputLabel: 'Claves públicas (una por línea, o formato RFC 4716)',
+    hint: 'Solo claves PÚBLICAS. Si pegas una privada, la herramienta la rechaza sin procesarla. Las huellas coinciden con «ssh-keygen -lf».',
+    async run(input) {
+      const { inspectSshKeys } = await import('../lib/ssh');
+      const keys = await inspectSshKeys(input);
+      return keys.map((k, i) => sshReport(k, keys.length > 1 ? i + 1 : 0)).join('\n\n');
     },
   },
 ];

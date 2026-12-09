@@ -4,6 +4,49 @@ import { readTable } from '../lib/csv';
 import { DIALECTS, insertStatements, quoteIdent, type Dialect } from '../lib/sql';
 
 // ───────────── data ─────────────
+
+// ───────────── SQL real (SQLite WASM) ─────────────
+const secondsOpt = { id: 'seconds', label: 'Tiempo máx. (s)', type: 'number' as const, default: 5, min: 1, max: 30 };
+const timeoutOf = (o: Record<string, unknown>) => clampInt(o.seconds, 1, 30, 5) * 1000; // clampInt se define más abajo: solo se llama dentro de run()
+
+const SAMPLE_SCRIPT = `-- Cada ejecución crea una base de datos SQLite nueva en memoria.
+CREATE TABLE empleados (id INTEGER PRIMARY KEY, nombre TEXT, depto TEXT, salario REAL, alta DATE);
+INSERT INTO empleados (nombre, depto, salario, alta) VALUES
+  ('Ana', 'Ventas', 3200, '2021-03-15'),
+  ('Luis', 'Ventas', 2900, '2022-07-01'),
+  ('Marta', 'IT', 4100, '2020-01-10'),
+  ('Pablo', 'IT', 3800, '2023-02-20'),
+  ('Sofía', 'RRHH', 3000, '2019-11-05');
+
+SELECT depto, count(*) AS personas, round(avg(salario), 1) AS media
+FROM empleados GROUP BY depto ORDER BY media DESC;
+
+SELECT nombre, depto, salario,
+       rank() OVER (PARTITION BY depto ORDER BY salario DESC) AS puesto
+FROM empleados ORDER BY depto, puesto;`;
+
+const SAMPLE_DDL = `CREATE TABLE clientes (
+  id INTEGER PRIMARY KEY,
+  nombre TEXT NOT NULL,
+  email TEXT UNIQUE
+);
+CREATE TABLE pedidos (
+  id INTEGER PRIMARY KEY,
+  cliente_id INTEGER NOT NULL REFERENCES clientes(id) ON DELETE CASCADE,
+  creado TEXT DEFAULT CURRENT_TIMESTAMP,
+  total REAL
+);
+CREATE TABLE lineas (
+  pedido_id INTEGER REFERENCES pedidos(id),
+  producto TEXT,
+  cantidad INTEGER NOT NULL DEFAULT 1,
+  PRIMARY KEY (pedido_id, producto)
+);
+CREATE INDEX idx_pedidos_cliente ON pedidos(cliente_id, creado);
+CREATE VIEW resumen AS
+  SELECT c.nombre, count(p.id) AS pedidos
+  FROM clientes c LEFT JOIN pedidos p ON p.cliente_id = c.id GROUP BY c.id;`;
+
 const tools0: ToolDef[] = [
   {
     id: 'sql',
@@ -36,12 +79,122 @@ const tools0: ToolDef[] = [
   {
     id: 'sql-play',
     name: 'SQL Playground',
-    desc: 'Consola SQL demostrativa (aún no ejecuta SQL real).',
+    desc: 'Ejecuta SQL de verdad (SQLite en tu navegador): crea tablas, inserta datos y consulta con joins, ventanas y JSON.',
     category: 'Bases de datos',
     icon: '⌘',
-    sample: 'SELECT * FROM users;',
-    tip: 'Esta consola es demostrativa y no ejecuta SQL.',
-    run: (input) => 'Demo: no ejecuta SQL ni se conecta a una base de datos.\nConsulta recibida:\n' + input,
+    sample: SAMPLE_SCRIPT,
+    inputLabel: 'Script SQL (varias sentencias separadas por «;»)',
+    options: [
+      {
+        id: 'format',
+        label: 'Resultado',
+        type: 'select',
+        default: 'table',
+        choices: [
+          { value: 'table', label: 'Tablas' },
+          { value: 'json', label: 'JSON (todas las sentencias)' },
+          { value: 'csv', label: 'CSV (la última consulta)' },
+        ],
+      },
+      { id: 'maxRows', label: 'Máx. filas por consulta', type: 'number', default: 200, min: 1, max: 5000 },
+      secondsOpt,
+    ],
+    hint: 'Motor: SQLite (WASM) dentro de un Worker. Cada ejecución crea una base de datos NUEVA en memoria y la descarta: no se guarda nada ni se contacta con ningún servidor. Límites: 64 MB de memoria, 1.000 sentencias y el tiempo máximo indicado (pasado ese tiempo la consulta se cancela y la página sigue funcionando).',
+    tip: 'Es SQLite, no PostgreSQL ni MySQL: algunas funciones y tipos difieren. Los enteros mayores de 2^53 se muestran exactos. Sin FTS5.',
+    async run(input, _e, o) {
+      if (!input.trim()) throw new Error('Escribe una o varias sentencias SQL (hay un ejemplo en «Cargar muestra»).');
+      const { execSql } = await import('../lib/sqlclient');
+      const f = await import('../lib/sqlformat');
+      const res = await execSql(input, { timeoutMs: timeoutOf(o), maxRows: clampInt(o.maxRows, 1, 5000, 200) });
+      if (o.format === 'json') return f.runJson(res);
+      if (o.format === 'csv') return f.rowsToCsv(f.lastRows(res, 'CSV'), { delimiter: ',', protect: false });
+      return f.runText(res);
+    },
+  },
+  {
+    id: 'sql-json',
+    name: 'SQL to JSON',
+    desc: 'Ejecuta un script SQL y convierte el resultado de la última consulta en un array JSON de objetos.',
+    category: 'Bases de datos',
+    icon: '{}',
+    sample: SAMPLE_SCRIPT,
+    inputLabel: 'Script SQL (termina con el SELECT que quieres exportar)',
+    options: [
+      { id: 'compact', label: 'Compacto (sin sangría)', type: 'checkbox', default: false },
+      { id: 'maxRows', label: 'Máx. filas', type: 'number', default: 5000, min: 1, max: 100000 },
+      secondsOpt,
+    ],
+    hint: 'Útil para pasar datos de prueba (INSERT…) a JSON, o para comprobar qué devolvería una consulta. Los BLOB salen como «base64:…» y los enteros mayores de 2^53 como cadena. Si el resultado supera «Máx. filas» da un error en vez de recortarlo en silencio.',
+    async run(input, _e, o) {
+      if (!input.trim()) throw new Error('Escribe un script SQL que termine con un SELECT.');
+      const { execSql } = await import('../lib/sqlclient');
+      const f = await import('../lib/sqlformat');
+      const res = await execSql(input, { timeoutMs: timeoutOf(o), maxRows: clampInt(o.maxRows, 1, 100000, 5000) });
+      return JSON.stringify(f.rowsToObjects(f.lastRows(res, 'JSON')), null, o.compact ? 0 : 2);
+    },
+  },
+  {
+    id: 'sql-csv',
+    name: 'SQL to CSV',
+    desc: 'Ejecuta un script SQL y exporta el resultado de la última consulta como CSV.',
+    category: 'Bases de datos',
+    icon: '▤',
+    sample: SAMPLE_SCRIPT,
+    inputLabel: 'Script SQL (termina con el SELECT que quieres exportar)',
+    options: [
+      {
+        id: 'delimiter',
+        label: 'Separador',
+        type: 'select',
+        default: ',',
+        choices: [
+          { value: ',', label: 'Coma (,)' },
+          { value: ';', label: 'Punto y coma (;)' },
+          { value: '\t', label: 'Tabulador' },
+        ],
+      },
+      { id: 'protect', label: 'Proteger fórmulas de hoja de cálculo', type: 'checkbox', default: false },
+      { id: 'maxRows', label: 'Máx. filas', type: 'number', default: 5000, min: 1, max: 100000 },
+      secondsOpt,
+    ],
+    hint: 'RFC 4180: comillas dobles cuando hace falta. NULL sale como celda vacía. «Proteger fórmulas» antepone una comilla simple a los textos que empiezan por = + - @, para que Excel/Sheets no los ejecuten (CSV injection) si los datos no son de confianza.',
+    async run(input, _e, o) {
+      if (!input.trim()) throw new Error('Escribe un script SQL que termine con un SELECT.');
+      const { execSql } = await import('../lib/sqlclient');
+      const f = await import('../lib/sqlformat');
+      const res = await execSql(input, { timeoutMs: timeoutOf(o), maxRows: clampInt(o.maxRows, 1, 100000, 5000) });
+      return f.rowsToCsv(f.lastRows(res, 'CSV'), { delimiter: String(o.delimiter) || ',', protect: Boolean(o.protect) });
+    },
+  },
+  {
+    id: 'sql-schema',
+    name: 'SQL Schema Viewer',
+    desc: 'Lee un script DDL (CREATE TABLE…) y muestra tablas, columnas, claves, índices y relaciones; también como diagrama Mermaid.',
+    category: 'Bases de datos',
+    icon: '⛁',
+    sample: SAMPLE_DDL,
+    inputLabel: 'Script DDL (CREATE TABLE, CREATE INDEX, CREATE VIEW…)',
+    options: [
+      {
+        id: 'format',
+        label: 'Salida',
+        type: 'select',
+        default: 'text',
+        choices: [
+          { value: 'text', label: 'Texto' },
+          { value: 'mermaid', label: 'Diagrama Mermaid (erDiagram)' },
+        ],
+      },
+      secondsOpt,
+    ],
+    hint: 'SQLite interpreta el script (no es un analizador aproximado): lo que ves es el esquema real tras ejecutarlo. Usa la sintaxis de SQLite; para otros dialectos, adapta los tipos. El texto Mermaid se pega en cualquier editor compatible (GitHub, GitLab, Notion, mermaid.live).',
+    async run(input, _e, o) {
+      if (!input.trim()) throw new Error('Pega un script con CREATE TABLE…');
+      const { describeSchema } = await import('../lib/sqlclient');
+      const m = await import('../lib/sqlschema');
+      const res = await describeSchema(input, { timeoutMs: timeoutOf(o) });
+      return o.format === 'mermaid' ? m.schemaMermaid(res) : m.schemaText(res);
+    },
   },
 ];
 

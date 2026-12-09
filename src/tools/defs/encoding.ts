@@ -81,5 +81,62 @@ const tools: ToolDef[] = [
       }
     },
   },
+  {
+    id: 'gzip',
+    name: 'Gzip / Deflate Inspector',
+    desc: 'Inspecciona y descomprime gzip, zlib y deflate (cabecera, CRC, tamaños) o comprime texto.',
+    category: 'Codificación',
+    icon: 'gz',
+    sample: 'H4sIGADxU2UCA25vdGFzLnR4dABjb21lbnRhcmlvIGRlIHBydWViYQDzyM9J1FFwSS0Lyc/PKVb4MH9WA5fHqNio2KgYWAwAPEesSCADAAA=',
+    inputLabel: 'Datos comprimidos (Base64 o hexadecimal) o texto a comprimir',
+    options: [
+      {
+        id: 'mode',
+        label: 'Modo',
+        type: 'select',
+        default: 'inspect',
+        choices: [
+          { value: 'inspect', label: 'Inspeccionar / descomprimir' },
+          { value: 'compress', label: 'Comprimir texto' },
+        ],
+      },
+      {
+        id: 'format',
+        label: 'Formato',
+        type: 'select',
+        default: 'auto',
+        choices: [
+          { value: 'auto', label: 'Automático (al comprimir: gzip)' },
+          { value: 'gzip', label: 'gzip' },
+          { value: 'zlib', label: 'zlib' },
+          { value: 'deflate', label: 'deflate crudo' },
+          { value: 'brotli', label: 'Brotli (solo si el navegador lo soporta)' },
+        ],
+      },
+      {
+        id: 'enc',
+        label: 'Codificación',
+        type: 'select',
+        default: 'auto',
+        choices: [
+          { value: 'auto', label: 'Automática (Base64 o hex)' },
+          { value: 'base64', label: 'Base64' },
+          { value: 'hex', label: 'Hexadecimal' },
+        ],
+      },
+    ],
+    fileInput: { label: 'Inspeccionar un archivo .gz / .zz…' },
+    hint: 'Se procesa en tu navegador. La salida descomprimida se limita a 8 MB para protegerte de «bombas de descompresión».',
+    async run(input, _e, o) {
+      const { compressReport, decodeInput, inspectCompressed } = await import('../lib/gzip');
+      if (o.mode === 'compress') {
+        const f = o.format === 'brotli' ? 'brotli' : o.format === 'auto' ? 'gzip' : (o.format as 'gzip' | 'zlib' | 'deflate');
+        if (f === 'brotli') throw new Error('Comprimir con Brotli no está disponible en el navegador (solo se puede descomprimir).');
+        return compressReport(input, f, o.enc === 'hex' ? 'hex' : 'base64');
+      }
+      return inspectCompressed(decodeInput(input, String(o.enc)), String(o.format));
+    },
+    runFile: async (file, o) => (await import('../lib/gzip')).inspectCompressed(new Uint8Array(await file.arrayBuffer()), String(o.format)),
+  },
 ];
 export default tools;
