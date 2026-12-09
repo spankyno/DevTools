@@ -35,6 +35,15 @@ export function detectTools(text: string): Suggestion[] {
   const single = lines.length === 1;
 
   if (/^(Bearer\s+)?eyJ[\w-]+\.eyJ[\w-]+\.[\w-]*$/.test(t)) add('jwt', 100, 'Parece un JWT');
+  // Claves públicas SSH (formato OpenSSH / authorized_keys, con o sin opciones delante)
+  if (
+    /(?:^|\s)(?:ssh-(?:rsa|ed25519|dss)|ecdsa-sha2-nistp\d{3}|sk-(?:ssh-ed25519|ecdsa-sha2-nistp256)@openssh\.com)\s+AAAA[\w+/=]{20,}/.test(
+      t,
+    )
+  )
+    add('ssh-key', 95, 'Parece una clave pública SSH');
+  // Datos gzip (Base64 «H4sI…» o hexadecimal «1f8b08…») y zlib (Base64 «eJ…» / hex «78 9c»): solo si son largos para no confundirlos con texto
+  if (/^H4sI[\w+/=-]{10,}$/.test(t) || /^(?:0x)?1f8b08[0-9a-f]{12,}$/i.test(t.replace(/[\s:]/g, ''))) add('gzip', 90, 'Parecen datos gzip');
 
   if (/^[[{]/.test(t)) {
     const j = full.length <= 2_000_000 ? tryJson(full) : undefined;

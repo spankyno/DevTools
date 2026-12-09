@@ -89,6 +89,15 @@ describe('storage', () => {
 });
 
 describe('privacy', () => {
+  it('detecta claves públicas SSH y datos gzip', () => {
+    const key = 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDrBnFuKios1aEkIYTjkvnQQ32JzKJZ+/ctTVIXJr8Kh luis@host';
+    expect(detectTools(key)[0]).toMatchObject({ toolId: 'ssh-key' });
+    expect(detectTools('command="ls",no-pty ' + key)[0]).toMatchObject({ toolId: 'ssh-key' });
+    expect(detectTools('H4sIAAAAAAAAA8vIz0nkAgB4rdvRBQAAAA==')[0]).toMatchObject({ toolId: 'gzip' });
+    expect(detectTools('1f8b0800000000000003cbc8cf49e4020078addbd105000000')[0]).toMatchObject({ toolId: 'gzip' });
+    expect(detectTools('ssh-ed25519 hola').map((x) => x.toolId)).not.toContain('ssh-key');
+    expect(detectTools('H4sI').map((x) => x.toolId)).not.toContain('gzip');
+  });
   it('detecta secretos habituales', () => {
     const bad = [
       '-----BEGIN RSA PRIVATE KEY-----\nMIIE',
