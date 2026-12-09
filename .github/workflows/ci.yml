@@ -1,0 +1,34 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      # `npm ci` respeta el package-lock.json: mismas versiones que en local y en Cloudflare Pages.
+      - run: npm ci
+      - name: Formato (Prettier)
+        run: npm run format:check
+      - name: Tipos
+        run: npm run typecheck
+      - name: Pruebas (lógica, interfaz, service worker, cabeceras y build real de Vite)
+        run: npm test
+      - name: Build de producción
+        run: npm run build
