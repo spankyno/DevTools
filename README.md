@@ -58,7 +58,7 @@ Las categorías válidas están en `CATEGORY_ORDER`.
 
 ## Pruebas
 ```bash
-npm test            # toda la batería (≈ 35 s): herramientas, librerías, interfaz, service worker, cabeceras y build real
+npm test            # toda la batería (≈ 45 s): herramientas, librerías, interfaz, service worker, cabeceras y build real
 npm run typecheck   # comprueba los tipos también en las pruebas
 npm run format      # Prettier (formatea src, build y la configuración)
 npm run check       # lo mismo que ejecuta el CI: formato, tipos, pruebas y build
@@ -71,19 +71,19 @@ El CI de GitHub Actions (`.github/workflows/ci.yml`) ejecuta esos cuatro pasos e
 No hay pruebas visuales ni en navegadores reales: revisa el aspecto y el modo sin conexión tras desplegar.
 
 ## Catálogo
-117 utilidades en 12 categorías. Casi todas funcionan en el navegador sin enviar datos (la excepción es el probador de API).
+125 utilidades en 12 categorías. Casi todas funcionan en el navegador sin enviar datos (la excepción es el probador de API).
 
 - **JSON, XML y YAML (10):** JSON Formatter/Validator, JSON Viewer, JSON Diff, JSON Schema, JSONPath, CSV↔JSON, XML↔JSON, XML Formatter, YAML Formatter, YAML↔JSON.
-- **Codificación (5):** Base64, URL, HTML Entities, Unicode, Punycode.
-- **Seguridad (7):** JWT, Hash (MD5/SHA), Hash Checker, HMAC, Password Strength, RSA Key Generator, AES Encrypt/Decrypt.
+- **Codificación (6):** Base64, URL, HTML Entities, Unicode, Punycode, Gzip/Deflate Inspector.
+- **Seguridad (8):** JWT, Hash (MD5/SHA), Hash Checker, HMAC, Password Strength, RSA Key Generator, AES Encrypt/Decrypt, SSH Key Inspector.
 - **Generadores (7):** UUID v4/v7, Password, Fake Data, Lorem Ipsum, Random Number, QR (Wi-Fi, URL…), Código de barras.
-- **Texto (14):** Counter, Sorter, Duplicate Remover, Line Breaks, Whitespace, Reverser, Slug, String Escape, Extractor, Regex, Text Diff, Case Converter, Markdown Preview, HTML→Markdown.
-- **Fecha y hora (9):** Timestamp, Cron, Date Calculator, Date Difference, Timezone, ISO 8601, Unix Time Now, Working Days, Leap Year.
-- **Conversión y cálculo (10):** Number Base, Text↔Hex/Binary, Byte, Percentage, Unit, CSS Units, Aspect Ratio, DPI/PPI, Data Transfer, Color Temperature.
+- **Texto (15):** Counter, Sorter, Duplicate Remover, Line Breaks, Whitespace, Reverser, Slug, String Escape, Extractor, Regex, Regex Library, Text Diff, Case Converter, Markdown Preview, HTML→Markdown.
+- **Fecha y hora (10):** Timestamp, Cron, Cron Builder, Date Calculator, Date Difference, Timezone, ISO 8601, Unix Time Now, Working Days, Leap Year.
+- **Conversión y cálculo (11):** Scientific Calculator, Number Base, Text↔Hex/Binary, Byte, Percentage, Unit, CSS Units, Aspect Ratio, DPI/PPI, Data Transfer, Color Temperature.
 - **HTML, CSS y JS (16):** HTML/CSS Formatter, Code Formatter (Prettier), JS Minifier (Terser), CSS Minifier, HTML Validator, HTML Preview, JavaScript Playground, Specificity, Selector Tester, SVG Optimizer, SVG Placeholder, SVG→Data URI, Image Base64, Data URI, Meta Tags.
 - **Red y HTTP (12):** API Tester, HTTP Status, URL Parser, CIDR, Query String, IPv4/IPv6, IP Info, User-Agent, HTTP Headers, MIME, Puertos, DNS.
 - **Diseño (10):** Gradient, Color Converter, Palette, Contrast, Box Shadow, Border Radius, Flexbox, Grid, CSS Filter, Favicon Generator (ZIP).
-- **Bases de datos (7):** SQL Formatter, SQL Minifier, INSERT Generator, CREATE TABLE Generator, Test Data Generator, Connection String, SQL Playground (demo).
+- **Bases de datos (10):** SQL Formatter, SQL Minifier, INSERT Generator, CREATE TABLE Generator, Test Data Generator, Connection String, **SQL Playground** (SQLite real), SQL to JSON, SQL to CSV, SQL Schema Viewer.
 - **Git y desarrollo (10):** .gitignore, Cheat Sheet, Command Builder, Commit Builder, Git Diff Viewer, SemVer, Licencias, README, Changelog, package.json Inspector.
 
 ## Productividad
@@ -105,13 +105,14 @@ La app es instalable (manifiesto e iconos incluidos) y funciona sin conexión tr
 Las herramientas pesadas descargan su librería **solo la primera vez que se usan** (`await import(...)` dentro de `run`), así que no engordan la carga inicial: `yaml`, `jsonpath-plus`, `ajv`, `fast-xml-parser`, `papaparse`, `marked`, `turndown`, `diff`, `qrcode`, `jsbarcode`, `prettier`, `terser`, `svgo`, `fflate` y `sql-formatter`. Hay trozos grandes (TypeScript de Prettier ≈ 0,9 MB, SVGO ≈ 0,6 MB) que solo se descargan si eliges esa opción. Por eso el modo offline de una herramienta pesada funciona solo tras haberla usado una vez con conexión.
 
 ## Limitaciones y privacidad
-La mayoría de operaciones se ejecutan localmente. El probador API contacta con un servidor remoto y puede verse limitado por CORS. JWT Decoder no verifica firmas. SQL Playground es demostrativo, no ejecuta SQL real. IP Address Info clasifica rangos reservados en local: no da geolocalización. Password Strength es orientativo (no usa diccionarios). El formato de AES Encrypt (`dtb1.…`) es propio y no es compatible con OpenSSL. HTML Validator no sustituye al validador oficial del W3C. Las fuentes (DM Sans, DM Mono y Manrope) están incluidas en la app (`src/assets/fonts`, licencia OFL): no se pide nada a Google Fonts. Un bucle infinito en JavaScript Playground o un documento enorme pueden congelar la pestaña (las herramientas aún se ejecutan en el hilo principal). Markdown Preview escapa el HTML y neutraliza enlaces `javascript:`/`data:` salvo que actives «Permitir HTML».
+La mayoría de operaciones se ejecutan localmente. El probador API contacta con un servidor remoto y puede verse limitado por CORS. JWT Decoder no verifica firmas. SQL Playground ejecuta SQLite (no PostgreSQL ni MySQL: hay diferencias de funciones y tipos) y no tiene FTS5. IP Address Info clasifica rangos reservados en local: no da geolocalización. Password Strength es orientativo (no usa diccionarios). El formato de AES Encrypt (`dtb1.…`) es propio y no es compatible con OpenSSL. HTML Validator no sustituye al validador oficial del W3C. Las fuentes (DM Sans, DM Mono y Manrope) están incluidas en la app (`src/assets/fonts`, licencia OFL): no se pide nada a Google Fonts. Un bucle infinito en JavaScript Playground o un documento enorme pueden congelar la pestaña (las herramientas aún se ejecutan en el hilo principal). Markdown Preview escapa el HTML y neutraliza enlaces `javascript:`/`data:` salvo que actives «Permitir HTML».
 
 ## Seguridad y cabeceras
 `public/_headers` define, para Cloudflare Pages:
 
-- **CSP estricta** en toda la app: sin scripts en línea ni de terceros (`script-src 'self' 'unsafe-eval'`), `object-src 'none'`, `base-uri 'self'`, `frame-ancestors 'none'`, fuentes solo propias. Más `nosniff`, `Referrer-Policy: no-referrer`, `Permissions-Policy` y `COOP`.
-- **`'unsafe-eval'`** está permitido por un único motivo: JSON Schema (Ajv) compila los esquemas con `new Function`. Si algún día se sustituye por un validador sin `eval`, se puede quitar.
+- **CSP estricta** en toda la app: sin scripts en línea ni de terceros (`script-src 'self' 'unsafe-eval' 'wasm-unsafe-eval'`), `object-src 'none'`, `base-uri 'self'`, `frame-ancestors 'none'`, fuentes solo propias. Más `nosniff`, `Referrer-Policy: no-referrer`, `Permissions-Policy` y `COOP`.
+- **`'unsafe-eval'`** está permitido por un único motivo: JSON Schema (Ajv) compila los esquemas con `new Function`. Si algún día se sustituye por un validador sin `eval`, se puede quitar. **`'wasm-unsafe-eval'`** permite compilar WebAssembly (SQLite) pero no evaluar texto como JavaScript.
+- **Motor SQL** (SQL Playground, SQL to JSON/CSV, Schema Viewer): SQLite compilado a WASM (`sql.js`) en un **Worker** nuevo por ejecución, con tiempo máximo (por defecto 5 s; pasado ese tiempo se cierra el Worker y la página sigue respondiendo). Cada ejecución usa una base de datos nueva en memoria que se descarta. Límites: 64 MB de memoria (`hard_heap_limit`), tope de tamaño de la base (`max_page_count`), 1.000 sentencias, 500.000 caracteres. `ATTACH`, `VACUUM INTO` y los `PRAGMA` que cambian esos límites están bloqueados (una prueba demostró que sin ello un script podía quitarlos). El WASM (≈ 690 kB) se descarga la primera vez que se usa y queda en la caché del service worker.
 - **`connect-src https:` y `localhost`**: el probador de API llama a la URL que escribas; es la única excepción a «nada sale del navegador». Las imágenes remotas (`img-src https:`) solo se cargan si tu propio HTML de la vista previa las incluye.
 - **JavaScript Playground** no usa `srcdoc` (heredaría la CSP de la página y no podría ejecutar código): carga `sandbox/run.htm` (sin red) o `sandbox/run-net.htm` (con red) en un iframe, cada una con su propia CSP y la directiva `sandbox allow-scripts` (origen opaco: sin acceso a la app, cookies ni almacenamiento), y recibe el código por `postMessage`. El aislamiento se da en la cabecera y no con el atributo `sandbox` del iframe porque Chromium no pasa por el service worker las navegaciones de un iframe con ese atributo (sin conexión no cargaría). Si la página no está aislada, se niega a ejecutar nada. En `npm run dev`/`preview` el plugin de `build/headers.ts` aplica esas mismas cabeceras. Los `.htm` llevan esa extensión a propósito: Cloudflare redirige los `.html` a su versión sin extensión y la redirección rompería la regla y el service worker.
 - **Caché:** `/assets/*` inmutable (nombres con huella) y `/sw.js` siempre revalidado.

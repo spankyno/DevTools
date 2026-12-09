@@ -8,10 +8,11 @@
 #  - connect-src https: y localhost: el API Tester llama a la URL que escribe la persona (única excepción a «nada sale del navegador»).
 #  - img-src https:: las vistas previas de HTML del usuario pueden mostrar imágenes remotas si su HTML las incluye.
 #  - frame-src 'self': solo el sandbox propio. Las vistas previas con srcdoc llevan sandbox="" y no ejecutan scripts.
-#  - worker-src blob: y wasm-unsafe-eval se añadirán cuando haya Workers / SQL real (hoja de ruta, fases A y B).
+#  - script-src 'wasm-unsafe-eval': SQLite (sql.js) es WebAssembly y corre en un Worker del mismo origen (worker-src 'self' blob:).
+#    Permite compilar WASM, no evaluar texto como JavaScript.
 
 /*
-  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self'; connect-src 'self' https: http://localhost:* http://127.0.0.1:*; frame-src 'self'; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-eval' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self'; connect-src 'self' https: http://localhost:* http://127.0.0.1:*; frame-src 'self'; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
   X-Content-Type-Options: nosniff
   Referrer-Policy: no-referrer
   Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=(), clipboard-read=(self), clipboard-write=(self)

@@ -34,6 +34,8 @@ describe('public/_headers', () => {
         const script = directive(p, 'script-src');
         expect(script).toContain("'self'");
         expect(script).not.toContain("'unsafe-inline'");
+        expect(script).toContain("'wasm-unsafe-eval'"); // SQLite (sql.js) en un Worker
+        expect(directive(p, 'worker-src')).toBe("worker-src 'self' blob:");
         expect(script).not.toMatch(/https?:|\*/);
         expect(directive(p, 'default-src')).toBe("default-src 'self'");
         expect(directive(p, 'object-src')).toBe("object-src 'none'");

@@ -13,5 +13,7 @@ export default defineConfig({
   // Las librerías pesadas (Prettier/TypeScript, SVGO, Terser…) son trozos diferidos: solo se descargan al usarlas.
   // El aviso se sube a 1 MB para no tapar un crecimiento real del trozo de entrada (hoy ≈ 520 kB; hay un presupuesto en build/integration.test.ts).
   build: { chunkSizeWarningLimit: 1000 },
+  // Workers como módulos ES (el del motor SQL importa sql.js y su WASM).
+  worker: { format: 'es' },
   test: { environment: 'node', include: ['src/**/*.test.{ts,tsx}', 'build/**/*.test.ts'] },
 });

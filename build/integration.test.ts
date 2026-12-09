@@ -6,8 +6,10 @@ import { build } from 'vite';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 // Presupuesto del trozo de entrada (bytes sin comprimir). Súbelo solo a propósito: es lo que se descarga siempre.
-// Hoy ≈ 523 kB: el margen es pequeño a propósito para que un crecimiento accidental falle el build (se baja al cargar las definiciones bajo demanda).
-const ENTRY_BUDGET = 540_000;
+// Hoy ≈ 539 kB (v1.6.0). Se subió de 540 kB a 550 kB al añadir las cuatro herramientas SQL: el crecimiento viene de que TODAS las definiciones
+// (textos, muestras y consejos incluidos) viven en el trozo de entrada. La solución de fondo es cargarlas bajo demanda (fase B de la hoja de ruta);
+// no subir este límite otra vez sin hacerla.
+const ENTRY_BUDGET = 550_000;
 
 type Out = { fileName: string; type: 'chunk' | 'asset'; isEntry?: boolean; code?: string; source?: string | Uint8Array };
 

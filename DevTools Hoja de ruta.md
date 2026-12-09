@@ -1,19 +1,20 @@
-# DevTools Toolbox – Hoja de ruta (revisión 2, tras la fase 0 · v1.4.1)
+# DevTools Toolbox – Hoja de ruta (revisión 4, fase A casi cerrada · v1.6.0)
 
 Producción: https://devtools-dgh.pages.dev/
 
-La **fase 0 (saneamiento) está hecha** y verificada: instalación limpia con `npm ci`, formato, tipos, 312 pruebas y build, más un recorrido en Chromium real (CSP, fuentes, Playground, modo sin conexión). Lo que queda son las fases A, B y C, ajustadas con lo aprendido al ejecutarla. El detalle de cambios está en `CHANGELOG.md`.
+La **fase 0 (saneamiento) está hecha** y la **fase A está casi cerrada** (8 de las 9 herramientas pendientes, v1.6.0; solo falta el Certificate Inspector). La fase 0 se verificó así: instalación limpia con `npm ci`, formato, tipos, pruebas y build, más recorridos en Chromium real (CSP, fuentes, Playground, Worker SQL, modo sin conexión). El detalle de cambios está en `CHANGELOG.md`.
 
 ## 1. Punto de partida (medido, no supuesto)
 
 | Indicador | Valor |
 |---|---|
-| Versión / herramientas | 1.4.1 · 117 herramientas en 12 categorías (10 marcadas como sensibles) |
-| Pruebas | **312** pasan (12 archivos, ≈35 s). Antes: 261 |
+| Versión / herramientas | 1.6.0 · 125 herramientas en 12 categorías |
+| Pruebas | **550** pasan (14 archivos, ≈50 s). Antes de la fase 0: 261 |
 | CI | GitHub Actions (formato, tipos, pruebas, build) + Dependabot |
 | Typecheck / build | Sin errores · build en ≈2 s |
 | Auditoría npm (producción) | 0 vulnerabilidades |
-| Trozo de entrada | 522 kB (181 kB gzip); presupuesto bajado de 620 a 540 kB |
+| Trozo de entrada | 539 kB (187 kB gzip); presupuesto de 550 kB (ya subido una vez): **quedan 11 kB**. Es lo más urgente de la fase B (definiciones diferidas) |
+| Peso de `dist/` | 5,6 MB (el WASM de SQLite ≈ 690 kB, 340 kB comprimido) |
 | Código de herramientas | 12 archivos por tema en `src/tools/defs/` (antes 25), formateados con Prettier |
 | Peticiones a terceros | Ninguna al arrancar ni al usar las herramientas (salvo el API Tester, por diseño) |
 ## 2. Hallazgos de la revisión 1 y su estado
@@ -21,7 +22,7 @@ La **fase 0 (saneamiento) está hecha** y verificada: instalación limpia con `n
 | Hallazgo | Estado |
 |---|---|
 | Text Extractor cuadrático (300 KB ≈ 46 s) | ✅ Corregido (≈ 1 ms) con prueba de regresión que falla con el código antiguo |
-| Sin Web Workers (las herramientas bloquean la pestaña) | ⏳ Fase B |
+| Sin Web Workers (las herramientas bloquean la pestaña) | 🟡 El motor SQL ya corre en un Worker con tiempo máximo (probado: una consulta infinita se cancela y la página responde). Falta generalizarlo al resto de herramientas pesadas (fase B) |
 | Errores técnicos con anidamiento extremo | ✅ Mensaje comprensible central (`src/lib/errors.ts`) |
 | Google Fonts externo | ✅ Fuentes propias, precacheadas para el modo sin conexión |
 | Sin cabeceras de seguridad | ✅ `public/_headers` con CSP estricta. ⚠️ **Falta comprobarlo ya desplegado** (ver «Pendiente tras el despliegue») |
@@ -44,13 +45,13 @@ Ejecutar los `curl` del README (sección «Publicar en Cloudflare Pages»): que 
 
 ### Brechas frente al catálogo (`AppFull.md`)
 
-Sin cambios: SQL Playground real y derivados, Certificate/SSH Key Inspector, Gzip/Brotli Inspector, Scientific Calculator, Cron Builder visual, Regex Generator, Multi-tool, Batch Processing, Workspace, Webhook Inspector.
+Pendientes: **Certificate Inspector (X.509)**, Multi-tool, Batch Processing, Workspace, Webhook Inspector. Hechos desde la revisión 1: SQL real y derivados, SSH Key Inspector, Gzip/Brotli Inspector, Scientific Calculator, Cron Builder visual; el «Regex Generator» se sustituyó por la Regex Library.
 ## 3. Resumen de fases
 
 | Fase | Objetivo | Esfuerzo | Versión |
 |---|---|---|---|
 | 0 | Saneamiento | ✅ hecho | 1.4.1 |
-| A | Cerrar el catálogo (SQL real, certificados, gzip, calculadora) | 2–3 semanas | 1.5 |
+| A | Cerrar el catálogo (SQL real, certificados, gzip, calculadora) | 🟡 8 de 9 hechas; falta el Certificate Inspector (≈ 3–5 días) | 1.5–1.6 |
 | B | Robustez y rendimiento (Workers, entrada ligera, pruebas en navegador) | 2–3 semanas | 1.6 |
 | C | Flujos de trabajo (encadenar herramientas, workspace, lotes, enlaces) | 2–3 semanas | 1.7 |
 | D | Backend opcional | Solo bajo demanda | — |
@@ -73,26 +74,37 @@ Las fases B y C pueden solaparse. La A es independiente de ambas.
 | Pruebas de las 5 herramientas sin ellas | ✅ |
 
 **Extras que surgieron:** reescritura del sandbox del Playground, corrección del service worker para iframes, comprobación de «cero peticiones a CDNs» en el test del build, metadatos con la URL pública y `id` del manifiesto.
-## 5. Fase A – Cerrar el catálogo (v1.5)
+## 5. Fase A – Cerrar el catálogo (v1.5–1.6) 🟡
 
-| Herramienta | Enfoque | Esfuerzo |
+| Herramienta | Estado | Notas |
 |---|---|---|
-| **SQL Playground real** | `sql.js` (SQLite en WASM, ≈1 MB, carga diferida) ejecutado en un Worker. Hay que añadir el `.wasm` a la lista del service worker y `'wasm-unsafe-eval'` a `script-src` en `public/_headers` (y actualizar `build/headers.test.ts`, que hoy fija la política). Con Worker, `worker-src 'self' blob:` ya está permitido. Desbloquea SQL→JSON, SQL→CSV y Schema Viewer | L |
-| SQL → JSON / CSV / Schema Viewer | Reutilizan el motor anterior | S–M |
-| SSH Key Inspector | Análisis manual del formato de clave pública (sin librería); huella SHA-256 con Web Crypto | S |
-| Certificate Inspector (X.509) | Solo certificados públicos en PEM; analizador DER propio o `pkijs`/`asn1js` diferido. Rechazar claves privadas aprovechando `privacy.ts` | M–L |
-| Gzip/Brotli Inspector | `DecompressionStream` para gzip/deflate y lectura manual de la cabecera gzip (nombre, fecha, SO). Brotli: verificar el soporte real de los navegadores antes de prometerlo | M |
-| Scientific Calculator | Analizador de expresiones propio (nunca `eval`) con funciones, constantes y precisión configurable | M |
-| Cron Builder visual | Convertir Cron Helper en bidireccional: campos → expresión y expresión → explicación | S–M |
-| Regex Generator | **Recomendación: descartar tal como está en el catálogo** (generar patrones desde ejemplos da resultados poco fiables). Sustituir por una biblioteca de patrones comunes dentro del Regex Tester | S |
+| SSH Key Inspector | ✅ v1.5.0 | Huellas verificadas con 10 claves reales (RSA, Ed25519, ECDSA, DSA) generadas con Python; rechaza claves privadas |
+| Gzip/Deflate Inspector | ✅ v1.5.0 | gzip, zlib, deflate crudo y Brotli si el navegador lo soporta; tope de 8 MB; modo comprimir. Verificado con compresores independientes |
+| Cron Expression Builder | ✅ v1.5.0 | Con variantes Quartz y AWS; verificado contra una simulación minuto a minuto |
+| Scientific Calculator | ✅ v1.5.0 | Analizador propio sin `eval`; 72 expresiones contrastadas con `math` de Python |
+| Regex Library (sustituye a «Regex Generator») | ✅ v1.5.0 | 22 patrones con ejemplos y prueba anti-retroceso catastrófico |
+| SQL Playground real + SQL→JSON + SQL→CSV + Schema Viewer | ✅ v1.6.0 | SQLite 3.54 (sql.js, WASM) en un Worker nuevo por ejecución con tiempo máximo. Verificado contra el SQLite de Python (26 consultas idénticas), esquema contra los mismos PRAGMA en Python, Mermaid con el parser real de Mermaid y JSON/CSV con los parsers de Python. Límites: 64 MB, bloqueo de `ATTACH`/`VACUUM INTO`/`PRAGMA` de límites |
+| **Certificate Inspector (X.509)** | ⏳ | Solo certificados públicos en PEM; analizador DER propio o `pkijs`/`asn1js` diferido. Rechazar claves privadas aprovechando `privacy.ts` y reutilizando la lógica de rechazo de SSH Key. Para verificar: certificados generados con `openssl` y `cryptography`. Esfuerzo M–L |
 
-Orden sugerido: SSH Key → gzip → Cron Builder → SQL real y derivados → Certificate Inspector → calculadora.
+**Lecciones de este bloque (aplicables al resto)**
+
+- Los vectores de prueba deben venir de herramientas **independientes** del código (Python `cryptography`, `zlib`, `math`, `re`; `gzip` y `openssl` del sistema). Así aparecieron dos fallos reales que una prueba escrita «contra uno mismo» no habría visto: en la API de streams web `'deflate'` es zlib (el crudo es `'deflate-raw'`), y el descompresor nativo descarta los datos cuando falla el CRC.
+- El patrón «espacios al final de línea» más habitual en internet (`[ \t]+$`) es **cuadrático**; la misma técnica del extractor (lookbehind inicial) lo arregla. La prueba de la biblioteca lo vigila para cualquier patrón nuevo.
+- **El presupuesto de bundle funcionó:** cinco herramientas llevaron la entrada de 522 a 565 kB y el test lo frenó. Se resolvió cargando cada módulo bajo demanda (`await import(...)` dentro de `run`), con un coste final de +10 kB. **Regla para el resto de la fase A: toda herramienta nueva carga su lógica bajo demanda.** El margen restante (8 kB) se acaba pronto: la fase B de «definiciones diferidas» pasa a ser más urgente.
+- **El Worker de SQL demostró un riesgo real:** sin filtrar los `PRAGMA`, un script subía `max_page_count`, ponía `hard_heap_limit = 0` e insertaba 30 millones de filas. Cualquier herramienta futura que ejecute código o consultas ajenas debe tener una prueba «de ataque» de este tipo **antes** de darla por buena.
+- Los errores de SQLite al *preparar* una sentencia (tabla o columna inexistente, sintaxis) no traen la sentencia: hubo que reconstruirla desde la posición en el script. Los errores sin contexto son los más comunes y los que más molestan.
+- Chromium no pasa por el service worker las navegaciones de iframes con `sandbox`, pero sí los Workers y el `fetch` del WASM: tras usar el motor una vez, funciona sin conexión.
+- Las herramientas `live` (calculadora, biblioteca de regex) no tienen botón «Ejecutar»; las de entrada nula (Cron Builder) usan «Generar». Útil para el guion de Playwright de la fase B.
+
+### Sin cambios
+
+- **Brotli (comprimir):** no existe `CompressionStream('brotli')` en navegadores; el inspector solo lo descomprime si el navegador lo soporta, y lo dice si no.
 
 ## 6. Fase B – Robustez y rendimiento (v1.6)
 
 | Tarea | Detalle | Esfuerzo |
 |---|---|---|
-| **Ejecución en Workers** | Además de no congelar la pestaña, contiene los fallos duros (como el cierre del proceso que provocaba `yaml`): muere el Worker, no la página. Un envoltorio `runInWorker` con tiempo máximo (≈10 s) y botón «Cancelar» para las herramientas pesadas: minificadores, formateadores, extractor, diff, SQL, esquema. JS Playground ya tiene iframe aislado; añadir un tiempo límite | M–L |
+| **Ejecución en Workers** | **Ya hay un patrón probado** (`sql.worker.ts` + `sqlclient.ts`: Worker nuevo por ejecución, tiempo máximo con `terminate()`, fallback en proceso para las pruebas en Node); falta extraerlo como envoltorio genérico para minificadores, formateadores, extractor y diff. Además de no congelar la pestaña, contiene los fallos duros (como el cierre del proceso que provocaba `yaml`): muere el Worker, no la página. Un envoltorio `runInWorker` con tiempo máximo (≈10 s) y botón «Cancelar» para las herramientas pesadas: minificadores, formateadores, extractor, diff, SQL, esquema. JS Playground ya tiene iframe aislado; añadir un tiempo límite | M–L |
 | **Definiciones diferidas** | Índice ligero (id, nombre, descripción, categoría, palabras clave) en la entrada y `run` cargado bajo demanda con `import.meta.glob` no ansioso. Medir antes con un visualizador de bundle; no se promete una cifra, pero la entrada hoy incluye el código de las 117 herramientas | M |
 | **Pruebas en navegador real** | Playwright contra `vite preview` (el plugin de `build/headers.ts` ya le da las cabeceras del sandbox). Guion natural: las 18 comprobaciones hechas a mano en la fase 0 (arranque sin errores de CSP, cero peticiones externas, fuentes locales, JSON Schema bajo CSP, Playground con y sin red, aislamiento, segunda ejecución, sin conexión, fallo cerrado del runner) más viewport móvil | M |
 | **Prueba de «cero peticiones externas»** | Ya se comprobó a mano en la fase 0 (solo el origen propio) y el test del build impide referencias a CDNs; falta dejarla automatizada en Playwright. Es el argumento de privacidad del proyecto convertido en prueba | S |
@@ -118,11 +130,11 @@ Se mantiene la recomendación anterior: no hacerla salvo demanda real. Webhook I
 | Semana | Contenido |
 |---|---|
 | 0 | Comprobar las cabeceras ya desplegadas (los `curl` del README) |
-| 1–2 | Fase A: SSH Key, gzip, Cron Builder y comienzo del SQL real |
-| 3–4 | Fase A: SQL real y derivados, Certificate Inspector |
-| 5–6 | Fase B: Workers y pruebas en navegador (Playwright) |
-| 7 | Fase B: definiciones diferidas y accesibilidad automática |
-| 8–10 | Fase C: encadenado, workspace, lotes, enlaces |
+| 1 | Fase A: Certificate Inspector (y cerrar la fase) |
+| 2 | Fase B: definiciones diferidas (urgente) y envoltorio genérico de Workers |
+| 3–4 | Fase B: pruebas en navegador (Playwright: los 17 + 18 + 8 recorridos ya hechos a mano) y accesibilidad |
+| 5 | Fase B: tamaño por paquete en modo offline |
+| 6–8 | Fase C: encadenado, workspace, lotes, enlaces |
 
 Publicar cada herramienta al terminarla, no al final de la fase.
 
@@ -141,7 +153,8 @@ Publicar cada herramienta al terminarla, no al final de la fase.
 - **Cabeceras sin probar en Cloudflare real:** la semántica (orden, suma con coma, `!`) se verificó contra la documentación y un servidor local equivalente, pero no contra el despliegue. Si falla, el Playground deja de funcionar de forma visible (no insegura). Comprobar tras desplegar.
 - **`'unsafe-eval'` en la CSP** (por Ajv): decisión consciente y documentada; reduce, pero no elimina, el valor de la CSP frente a un XSS. Retirarlo exige otro validador de JSON Schema (sus mensajes están traducidos y probados con Ajv: es un cambio con coste).
 - **`connect-src https:`** es necesario para el API Tester, así que la CSP no impide la exfiltración desde un XSS; la defensa real sigue siendo no tener inyección (React escapa, las vistas previas están aisladas).
-- **Peso del modo offline:** TypeScript (893 kB) y SVGO (560 kB) ya suman más de 1,4 MB; `sql.js` añadirá ≈1 MB. Medir y dejar elegir paquetes.
+- **Peso del modo offline:** `dist/` ya pesa 5,6 MB: TypeScript/Prettier (893 kB), SVGO (560 kB) y el WASM de SQLite (688 kB). «Descargar todo» baja todo; conviene mostrar el tamaño por paquete y dejar elegir (fase B).
+- **Presupuesto del trozo de entrada casi agotado** (539 de 550 kB, ya subido una vez): sin cargar las definiciones bajo demanda, la siguiente herramienta lo rompe. Es la tarea más urgente de la fase B.
 - **Versiones muy nuevas** (TypeScript 7, Vite 8, Vitest 5, marked 18): el CI y Dependabot agrupado mitigan, pero conviene revisar los PR de actualizaciones mayores.
 - **Hilo principal:** hasta la fase B, un documento enorme o un bucle infinito en el Playground siguen congelando la pestaña (el presupuesto de 6 s de las pruebas es una red de seguridad, no una garantía de fluidez: minificar 300 KB tarda ≈ 1 s).
 - **Privacidad del historial:** se guarda en claro en `localStorage` y el detector de secretos es heurístico (puede tener falsos negativos). Considerar «historial desactivado por defecto» o un aviso en el primer uso (hoy `recordHistory` es `true`).
