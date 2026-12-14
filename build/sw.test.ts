@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { buildId, buildSwSource, classify, PUBLIC_CORE, swPlugin } from './sw-plugin';
+import { buildId, buildSwSource, classify, CORE_ENGINE_FILE, PUBLIC_CORE, swPlugin, type FileSizes, type SwPackage } from './sw-plugin';
 
 const TEMPLATE = readFileSync(new URL('./sw.template.js', import.meta.url), 'utf8');
 const ORIGIN = 'https://app.test';
@@ -36,6 +36,9 @@ function makeCaches() {
     async keys() {
       return [...(stores.get(name)?.keys() ?? [])].map((u) => new Request(u));
     },
+    async delete(r: Request | string) {
+      return stores.get(name)?.delete(keyOf(r)) ?? false;
+    },
   });
   return {
     stores,
@@ -57,7 +60,17 @@ function makeCaches() {
 }
 
 type Net = { files: Record<string, { status?: number; type?: string; body?: string }>; offline: boolean; log: string[] };
-function boot(opts: { files?: Net['files']; template?: string; core?: string[]; all?: string[]; id?: string } = {}) {
+function boot(
+  opts: {
+    files?: Net['files'];
+    template?: string;
+    core?: string[];
+    all?: string[];
+    id?: string;
+    packages?: SwPackage[];
+    sizes?: FileSizes;
+  } = {},
+) {
   const net: Net = {
     files:
       opts.files ??
@@ -94,7 +107,14 @@ function boot(opts: { files?: Net['files']; template?: string; core?: string[]; 
       handlers[n] = f;
     },
   };
-  const source = buildSwSource(opts.template ?? TEMPLATE, opts.core ?? CORE, opts.all ?? ALL, opts.id ?? 'v1abc');
+  const source = buildSwSource(
+    opts.template ?? TEMPLATE,
+    opts.core ?? CORE,
+    opts.all ?? ALL,
+    opts.id ?? 'v1abc',
+    opts.packages,
+    opts.sizes,
+  );
   new Function('self', 'caches', 'fetch', 'Request', 'Response', 'URL', source)(self, store.make(fetcher), fetcher, Request, Response, URL);
   const wait = async (e: { _p: Promise<unknown>[] }) => {
     await Promise.all(e._p);
@@ -352,6 +372,51 @@ describe('plugin de build', () => {
     ]);
     expect(r.all.sort()).toEqual(['assets/prettier-P.js']);
   });
+  it('classify: los trozos con definiciones de herramientas (src/tools/defs) son núcleo aunque no los importe la entrada, con sus dependencias', () => {
+    const bundle = {
+      'assets/index-A.js': { type: 'chunk', fileName: 'assets/index-A.js', isEntry: true, imports: [], moduleIds: ['/p/src/main.tsx'] },
+      'assets/text-T.js': {
+        type: 'chunk',
+        fileName: 'assets/text-T.js',
+        imports: ['assets/bytes-B.js'],
+        moduleIds: ['/p/src/tools/defs/text.ts'],
+      },
+      'assets/win-W.js': { type: 'chunk', fileName: 'assets/win-W.js', imports: [], moduleIds: ['C:\\p\\src\\tools\\defs\\dates.ts'] }, // rutas de Windows
+      'assets/bytes-B.js': { type: 'chunk', fileName: 'assets/bytes-B.js', imports: [], moduleIds: ['/p/src/tools/lib/bytes.ts'] },
+      // una librería de herramienta (diferida con await import) NO es una definición: sigue siendo diferida
+      'assets/ssh-S.js': { type: 'chunk', fileName: 'assets/ssh-S.js', imports: [], moduleIds: ['/p/src/tools/lib/ssh.ts'] },
+      // un archivo cualquiera dentro de una carpeta que solo se llama «defs» fuera de src/tools no cuenta
+      'assets/other-O.js': { type: 'chunk', fileName: 'assets/other-O.js', imports: [], moduleIds: ['/p/node_modules/x/defs/y.ts'] },
+    } as const;
+    const r = classify(bundle as never);
+    expect(r.core.sort()).toEqual(['assets/bytes-B.js', 'assets/index-A.js', 'assets/text-T.js', 'assets/win-W.js']);
+    expect(r.all.sort()).toEqual(['assets/other-O.js', 'assets/ssh-S.js']);
+  });
+  it('classify: el Worker de motores y el motor regex son núcleo; los motores con librería diferida, no', () => {
+    const asset = (fileName: string) => [fileName, { type: 'asset', fileName }];
+    const bundle = Object.fromEntries([
+      ['assets/index-A.js', { type: 'chunk', fileName: 'assets/index-A.js', isEntry: true, imports: [], moduleIds: [] }],
+      asset('assets/engine.worker-W1.js'),
+      asset('assets/regex.engine-R1.js'),
+      asset('assets/prettier.engine-P1.js'),
+      asset('assets/terser.engine-T1.js'),
+      asset('assets/diff.engine-D1.js'),
+      asset('assets/standalone-S1.js'),
+      asset('assets/sql.worker-Q1.js'),
+    ]);
+    const r = classify(bundle as never);
+    expect(r.core.sort()).toEqual(['assets/engine.worker-W1.js', 'assets/index-A.js', 'assets/regex.engine-R1.js']);
+    expect(r.all.sort()).toEqual([
+      'assets/diff.engine-D1.js',
+      'assets/prettier.engine-P1.js',
+      'assets/sql.worker-Q1.js',
+      'assets/standalone-S1.js',
+      'assets/terser.engine-T1.js',
+    ]);
+    // no confunde con otros archivos de nombre parecido
+    expect(CORE_ENGINE_FILE.test('assets/regexlib-X.js')).toBe(false);
+    expect(CORE_ENGINE_FILE.test('assets/myengine.worker-X.js')).toBe(false);
+  });
   it('generateBundle emite sw.js con la lista real y cambia el id si cambia un icono', () => {
     const dir = mkdtempSync(join(tmpdir(), 'swp-'));
     try {
@@ -373,7 +438,7 @@ describe('plugin de build', () => {
       };
       const [a] = gen();
       expect(a.fileName).toBe('sw.js');
-      expect(a.source).not.toMatch(/__BUILD_ID__|__CORE__|__ALL__/);
+      expect(a.source).not.toMatch(/__BUILD_ID__|__CORE__|__ALL__|__PACKAGES__/);
       const core = JSON.parse(/const CORE = (\[.*\]);/.exec(a.source)![1]);
       const all = JSON.parse(/const ALL = (\[.*\]);/.exec(a.source)![1]);
       expect(core).toEqual(['assets/index-A.js', 'icon-192.png', 'index.html', 'manifest.webmanifest']);
@@ -387,5 +452,153 @@ describe('plugin de build', () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
+  });
+
+  describe('paquetes opcionales (PACKAGES_STATUS y SET_PACKAGES)', () => {
+    // Prettier en miniatura: «std» lo comparten dos paquetes, como el núcleo de Prettier entre sus lenguajes.
+    const ALLP = ['assets/std-1.js', 'assets/ts-2.js', 'assets/css-3.js', 'assets/svgo-4.js'];
+    const PKGS: SwPackage[] = [
+      { id: 'fmt-ts', label: 'TS', desc: 'd', tools: 't', files: ['assets/std-1.js', 'assets/ts-2.js'] },
+      { id: 'fmt-css', label: 'CSS', desc: 'd', tools: 't', files: ['assets/std-1.js', 'assets/css-3.js'] },
+      { id: 'svgo', label: 'SVGO', desc: 'd', tools: 't', files: ['assets/svgo-4.js'] },
+    ];
+    const SIZES: FileSizes = {
+      'assets/std-1.js': [1000, 300],
+      'assets/ts-2.js': [5000, 1200],
+      'assets/css-3.js': [2000, 500],
+      'assets/svgo-4.js': [3000, 800],
+    };
+    const files = Object.fromEntries([...CORE, ...ALLP].map((f) => [f, { body: `contenido de ${f}`, type: 'text/plain' }]));
+    const setup = async () => {
+      const sw = boot({ all: ALLP, packages: PKGS, sizes: SIZES, files });
+      await sw.run('install');
+      return sw;
+    };
+    const cached = (sw: Awaited<ReturnType<typeof setup>>) =>
+      [...sw.store.stores.get(sw.cacheName)!.keys()].map((u) => u.replace(ORIGIN + '/', '')).sort();
+    const set = async (sw: Awaited<ReturnType<typeof setup>>, ids: unknown) => {
+      const msgs = await sw.send({ type: 'SET_PACKAGES', ids });
+      return { msgs, last: msgs[msgs.length - 1] as { type: string; value?: Record<string, unknown>; message?: string } };
+    };
+
+    it('PACKAGES_STATUS: lista los paquetes con el tamaño y el estado de cada archivo', async () => {
+      const sw = await setup();
+      const [m] = await sw.send({ type: 'PACKAGES_STATUS' });
+      const v = m.value as {
+        version: string;
+        packages: { id: string; files: { f: string; raw: number; br: number; cached: boolean }[] }[];
+      };
+      expect(v.version).toBe('v1abc');
+      expect(v.packages.map((p) => p.id)).toEqual(['fmt-ts', 'fmt-css', 'svgo']);
+      expect(v.packages[0].files).toEqual([
+        { f: 'assets/std-1.js', raw: 1000, br: 300, cached: false },
+        { f: 'assets/ts-2.js', raw: 5000, br: 1200, cached: false },
+      ]);
+      // lo que se guarda por haberlo usado también cuenta como guardado
+      await sw.nav(ORIGIN + '/assets/svgo-4.js');
+      const [m2] = await sw.send({ type: 'PACKAGES_STATUS' });
+      expect((m2.value as typeof v).packages[2].files[0].cached).toBe(true);
+    });
+
+    it('SET_PACKAGES descarga solo la unión de los paquetes pedidos, con progreso', async () => {
+      const sw = await setup();
+      const { msgs, last } = await set(sw, ['fmt-ts']);
+      expect(cached(sw)).toEqual([...CORE, 'assets/std-1.js', 'assets/ts-2.js'].sort());
+      expect(last).toEqual({ type: 'result', value: { done: 2, total: 2, failed: 0, removed: 0, unknown: [] } });
+      const prog = msgs.filter((x) => x.type === 'progress') as unknown as { done: number; total: number }[];
+      expect(prog.map((p) => p.done)).toEqual([1, 2]);
+      expect(prog.every((p) => p.total === 2)).toBe(true);
+    });
+
+    it('un archivo compartido solo se quita cuando ya no lo necesita ningún paquete guardado', async () => {
+      const sw = await setup();
+      await set(sw, ['fmt-ts', 'fmt-css']);
+      expect(cached(sw)).toEqual([...CORE, 'assets/css-3.js', 'assets/std-1.js', 'assets/ts-2.js'].sort());
+      const r1 = await set(sw, ['fmt-css']); // se quita TS: ts-2 sale, std-1 se queda (lo usa CSS)
+      expect(cached(sw)).toEqual([...CORE, 'assets/css-3.js', 'assets/std-1.js'].sort());
+      expect(r1.last.value).toMatchObject({ removed: 1, total: 0, failed: 0 });
+      const r2 = await set(sw, []);
+      expect(cached(sw)).toEqual([...CORE].sort());
+      expect(r2.last.value).toMatchObject({ removed: 2 });
+    });
+
+    it('nunca toca el núcleo, ni siquiera con una lista vacía', async () => {
+      const sw = await setup();
+      await set(sw, []);
+      expect(cached(sw)).toEqual([...CORE].sort());
+    });
+
+    it('lo guardado «por uso» de un paquete no elegido se quita (es lo que significa desmarcarlo)', async () => {
+      const sw = await setup();
+      await sw.nav(ORIGIN + '/assets/svgo-4.js');
+      expect(cached(sw)).toContain('assets/svgo-4.js');
+      await set(sw, ['fmt-css']);
+      expect(cached(sw)).not.toContain('assets/svgo-4.js');
+    });
+
+    it('es idempotente: repetir la misma petición no vuelve a descargar nada', async () => {
+      const sw = await setup();
+      await set(sw, ['fmt-ts']);
+      sw.net.log.length = 0;
+      const r = await set(sw, ['fmt-ts']);
+      expect(sw.net.log).toEqual([]);
+      expect(r.last.value).toMatchObject({ done: 0, total: 0, removed: 0 });
+    });
+
+    it('ids desconocidos se ignoran y se informa; una petición mal formada NO vacía la caché', async () => {
+      const sw = await setup();
+      await set(sw, ['svgo']);
+      const r = await set(sw, ['svgo', 'no-existe']);
+      expect(r.last.value).toMatchObject({ unknown: ['no-existe'], removed: 0 });
+      for (const bad of [undefined, null, 'svgo', { 0: 'svgo' }, 7]) {
+        const e = await set(sw, bad);
+        expect(e.last.type).toBe('error');
+        expect(e.last.message).toMatch(/lista de paquetes/);
+      }
+      expect(cached(sw)).toContain('assets/svgo-4.js');
+    });
+
+    it('sin conexión: cuenta los fallos, no guarda nada a medias y conserva lo ya guardado', async () => {
+      const sw = await setup();
+      await set(sw, ['svgo']);
+      sw.net.offline = true;
+      const r = await set(sw, ['svgo', 'fmt-ts']);
+      expect(r.last.value).toMatchObject({ done: 2, total: 2, failed: 2, removed: 0 });
+      expect(cached(sw)).toEqual([...CORE, 'assets/svgo-4.js'].sort());
+    });
+
+    it('un archivo que da 404 cuenta como fallo y los demás se guardan', async () => {
+      const f = { ...files, 'assets/ts-2.js': { status: 404, body: 'no' } };
+      const sw = boot({ all: ALLP, packages: PKGS, sizes: SIZES, files: f });
+      await sw.run('install');
+      const r = await set(sw, ['fmt-ts']);
+      expect(r.last.value).toMatchObject({ done: 2, total: 2, failed: 1 });
+      expect(cached(sw)).toContain('assets/std-1.js');
+      expect(cached(sw)).not.toContain('assets/ts-2.js');
+    });
+
+    it('prune:false solo descarga y no quita lo guardado por uso (resincronización silenciosa tras actualizar)', async () => {
+      const sw = await setup();
+      await sw.nav(ORIGIN + '/assets/svgo-4.js'); // guardado por uso, fuera de los paquetes pedidos
+      const msgs = await sw.send({ type: 'SET_PACKAGES', ids: ['fmt-css'], prune: false });
+      expect(msgs[msgs.length - 1]).toMatchObject({ value: { done: 2, total: 2, failed: 0, removed: 0 } });
+      expect(cached(sw)).toEqual([...CORE, 'assets/css-3.js', 'assets/std-1.js', 'assets/svgo-4.js'].sort());
+    });
+
+    it('PRECACHE_ALL sigue funcionando como antes (todo, también lo que ningún paquete reclama)', async () => {
+      const sw = await setup();
+      const msgs = await sw.send({ type: 'PRECACHE_ALL' });
+      expect((msgs[msgs.length - 1] as unknown as { value: unknown }).value).toMatchObject({ failed: 0 });
+      expect(cached(sw)).toEqual([...CORE, ...ALLP].sort());
+    });
+
+    it('sin paquetes definidos (build antiguo o sin librerías) responde con listas vacías', async () => {
+      const sw = boot();
+      await sw.run('install');
+      const [m] = await sw.send({ type: 'PACKAGES_STATUS' });
+      expect((m.value as { packages: unknown[] }).packages).toEqual([]);
+      const r = await sw.send({ type: 'SET_PACKAGES', ids: ['x'] });
+      expect(r[r.length - 1]).toMatchObject({ type: 'result', value: { total: 0, removed: 0, unknown: ['x'] } });
+    });
   });
 });

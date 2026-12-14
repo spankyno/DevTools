@@ -6,12 +6,19 @@ import { build } from 'vite';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 // Presupuesto del trozo de entrada (bytes sin comprimir). Súbelo solo a propósito: es lo que se descarga siempre.
-// Hoy ≈ 539 kB (v1.6.0). Se subió de 540 kB a 550 kB al añadir las cuatro herramientas SQL: el crecimiento viene de que TODAS las definiciones
-// (textos, muestras y consejos incluidos) viven en el trozo de entrada. La solución de fondo es cargarlas bajo demanda (fase B de la hoja de ruta);
-// no subir este límite otra vez sin hacerla.
-const ENTRY_BUDGET = 550_000;
+// Hoy ≈ 327 kB (v1.6.4). Antes de las «definiciones diferidas» (fase B) llegó a 544 kB porque TODAS las definiciones (textos, muestras, consejos…)
+// vivían en la entrada. Ahora solo va el índice ligero (src/tools/index.generated.ts); cada herramienta se carga al abrirla. Un tope tan cercano
+// a la cifra real hace que cualquier regresión (p. ej. importar tools/registry desde la interfaz) falle de inmediato.
+const ENTRY_BUDGET = 345_000;
 
-type Out = { fileName: string; type: 'chunk' | 'asset'; isEntry?: boolean; code?: string; source?: string | Uint8Array };
+type Out = {
+  fileName: string;
+  type: 'chunk' | 'asset';
+  isEntry?: boolean;
+  code?: string;
+  moduleIds?: string[];
+  source?: string | Uint8Array;
+};
 
 async function realBuild() {
   // vitest fuerza NODE_ENV=test, lo que metería React en modo desarrollo y falsearía el tamaño.
@@ -69,6 +76,79 @@ describe('build real de Vite', () => {
     expect(new Set([...core, ...all]).size).toBe(core.length + all.length);
     expect(core.filter((f) => all.includes(f))).toEqual([]);
 
+    // definiciones diferidas: un trozo por archivo de src/tools/defs, FUERA de la entrada pero DENTRO del núcleo del service worker
+    // (así ninguna herramienta deja de abrir sin conexión, y la primera carga solo descarga el índice ligero)
+    const defsChunks = out.filter(
+      (o) => o.type === 'chunk' && !o.isEntry && (o.moduleIds ?? []).some((m) => /[\\/]src[\\/]tools[\\/]defs[\\/]/.test(m)),
+    );
+    expect(defsChunks.length).toBe(12);
+    for (const c of defsChunks) expect(core, c.fileName).toContain(c.fileName);
+    const ssh = 'AAAAC3NzaC1lZDI1NTE5AAAAIDrBnFuKios1aEkIYTjkvnQQ32JzKJZ'; // muestra del SSH Key Inspector: vive en la definición, no en el índice
+    expect(entry.code).not.toContain(ssh);
+    expect(defsChunks.some((c) => c.code?.includes(ssh))).toBe(true);
+
+    // Workers de motores: el Worker y el motor regex son núcleo (el Regex Tester sigue funcionando sin conexión nada más instalar);
+    // los motores con librería diferida no, igual que antes. Ninguna librería pesada está duplicada entre la app y el Worker.
+    const files = out.map((o) => o.fileName);
+    const worker = out.find((o) => /assets\/engine\.worker-[^/]+\.js$/.test(o.fileName));
+    expect(worker, 'engine.worker').toBeDefined();
+    for (const re of [/engine\.worker-/, /regex\.engine-/])
+      expect(
+        core.some((f) => re.test(f)),
+        String(re),
+      ).toBe(true);
+    for (const n of ['prettier', 'terser', 'svgo', 'diff']) {
+      expect(
+        files.some((f) => new RegExp(`${n}\\.engine-`).test(f)),
+        n,
+      ).toBe(true);
+      expect(
+        core.some((f) => new RegExp(`${n}\\.engine-`).test(f)),
+        n + ' no es núcleo',
+      ).toBe(false);
+    }
+    expect(String(worker!.source ?? '')).not.toMatch(/\bfrom\s*["']\.\//); // el Worker no importa estáticamente otros archivos (si no, faltarían en el núcleo)
+    const heavy = (n: string) => files.filter((f) => new RegExp(`/${n}-[^/]+\\.js$`).test(f)).length;
+    for (const n of ['standalone', 'svgo.browser', 'estree']) expect(heavy(n), `${n} duplicado`).toBeLessThanOrEqual(1);
+    // ni Prettier, Terser, SVGO ni diff están en el código de la entrada ni de las definiciones
+    for (const c of out.filter(
+      (o) => o.type === 'chunk' && !/engine|standalone|svgo|terser|babel|estree|postcss|typescript/.test(o.fileName) && o.code,
+    ))
+      expect(c.code, c.fileName).not.toMatch(/createTwoFilesPatch|SvgoParserError|prettier\.format/);
+
+    // Paquetes del modo sin conexión (build/offline-packages.ts): TODO archivo opcional pertenece a algún paquete y ningún paquete incluye núcleo.
+    const swSrc = String(out.find((o) => o.fileName === 'sw.js')?.source ?? '');
+    const optional: string[] = JSON.parse(/const ALL = (\[.*?\]);/s.exec(swSrc)![1]);
+    type Pk = { id: string; label: string; files: [string, number, number][] };
+    const pkgs: Pk[] = JSON.parse(/const PACKAGES = (\[.*?\]);\n/s.exec(swSrc)![1]);
+    const claimed = new Set(pkgs.flatMap((p) => p.files.map((f) => f[0])));
+    expect(
+      optional.filter((f) => !claimed.has(f)),
+      'archivos opcionales sin paquete: clasifícalos en build/offline-packages.ts',
+    ).toEqual([]);
+    for (const p of pkgs)
+      for (const [f, raw, br] of p.files) {
+        expect(optional, `${p.id}: ${f} no es opcional`).toContain(f);
+        expect(raw, `${p.id}: ${f} sin tamaño`).toBeGreaterThan(0);
+        expect(br, `${p.id}: ${f} descarga > disco`).toBeLessThanOrEqual(raw);
+      }
+    // los archivos compartidos de Prettier están en sus seis paquetes de lenguaje
+    const std = pkgs.filter((p) => p.files.some((f) => /pkg-prettier-standalone-/.test(f[0])));
+    expect(std.map((p) => p.id).sort()).toEqual([
+      'prettier-css',
+      'prettier-html',
+      'prettier-js',
+      'prettier-md',
+      'prettier-ts',
+      'prettier-yaml',
+    ]);
+    // presupuesto del peso total opcional (hoy ≈ 4,9 MB en disco y ≈ 1,4 MB de descarga): subirlo debe ser una decisión consciente
+    const uniq = new Map(pkgs.flatMap((p) => p.files).map((f) => [f[0], f] as const));
+    const disk = [...uniq.values()].reduce((a, f) => a + f[1], 0);
+    const download = [...uniq.values()].reduce((a, f) => a + f[2], 0);
+    expect(disk, 'MB en disco de todos los paquetes').toBeLessThan(5_600_000);
+    expect(download, 'MB de descarga de todos los paquetes').toBeLessThan(1_700_000);
+
     // los trozos de librerías pesadas son diferidos, no núcleo
     for (const heavy of ['prettier', 'svgo', 'terser', 'typescript', 'yaml'])
       expect(all.some((f) => f.includes(heavy)) || out.every((o) => !o.fileName.includes(heavy)), heavy).toBe(true);
@@ -99,10 +179,17 @@ describe('build real de Vite', () => {
       'sql-formatter': 'logicalOperatorNewline',
     };
     // el marcador debe existir en algún trozo diferido; si no, la comprobación sería vacía (los minificadores renombran identificadores)
+    // (el código de los motores del Worker lo emite Vite como assets, no como chunks: se mira también su texto)
+    const textOf = (o: Out) => o.code ?? (typeof o.source === 'string' ? o.source : o.source ? Buffer.from(o.source).toString('utf8') : '');
     const unseen = Object.entries(markers)
-      .filter(([, m]) => !out.some((o) => o !== entry && o.code?.includes(m)))
+      .filter(([, m]) => !out.some((o) => o !== entry && !o.fileName.endsWith('.wasm') && textOf(o).includes(m)))
       .map(([lib]) => lib);
     expect(unseen, `marcadores que ya no existen en ningún trozo diferido: ${unseen.join(', ')}`).toEqual([]);
+    // Prettier, Terser y SVGO viven SOLO en el paquete del Worker: si aparecieran también como chunks de la app irían duplicados en la caché sin conexión
+    const duplicated = ['terser', 'prettier', 'svgo'].filter((lib) =>
+      out.some((o) => o.type === 'chunk' && o.code?.includes(markers[lib])),
+    );
+    expect(duplicated, `librerías duplicadas entre la app y el Worker: ${duplicated.join(', ')}`).toEqual([]);
     const leaked = Object.entries(markers)
       .filter(([, m]) => entry.code!.includes(m))
       .map(([lib]) => lib);

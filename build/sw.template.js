@@ -7,12 +7,16 @@
  *  - Cada build usa su propia caché y la activación borra las anteriores (no se acumulan archivos viejos).
  *  - No se activa una versión nueva por sorpresa: espera a que el usuario pulse «Actualizar» (mensaje SKIP_WAITING),
  *    para no romper una página abierta que aún pida los trozos de código de la versión anterior.
- *  - Mensajes: CACHE_STATUS y PRECACHE_ALL (descarga todo para uso sin conexión, con progreso).
+ *  - Mensajes: CACHE_STATUS, PRECACHE_ALL (descarga todo para uso sin conexión, con progreso), PACKAGES_STATUS (paquetes opcionales con su
+ *    tamaño y estado) y SET_PACKAGES (deja guardados exactamente los paquetes indicados: descarga lo que falta y quita lo que sobra;
+ *    nunca toca el núcleo ni los archivos que otro paquete guardado sigue necesitando).
  */
 const VERSION = '__BUILD_ID__';
 const CACHE = 'dt-' + VERSION;
 const CORE = __CORE__;
 const ALL = __ALL__;
+// Paquetes opcionales: { id, label, desc, tools, files: [[ruta, bytes en disco, bytes de descarga], …] }. Un archivo puede estar en varios.
+const PACKAGES = __PACKAGES__;
 
 const abs = (p) => new URL(p, self.registration.scope).href;
 const KNOWN = () => [...new Set([...CORE, ...ALL].map(abs))];
@@ -99,9 +103,9 @@ async function status() {
   return { version: VERSION, cached: urls.filter((u) => have.has(u)).length, total: urls.length };
 }
 
-async function precacheAll(port) {
+// Descarga (de 4 en 4) las URL que aún no están en la caché, informando del progreso por el puerto.
+async function download(urls, port) {
   const cache = await caches.open(CACHE);
-  const urls = KNOWN();
   const total = urls.length;
   let done = 0,
     failed = 0;
@@ -122,7 +126,50 @@ async function precacheAll(port) {
       }),
     );
   }
-  if (port) port.postMessage({ type: 'result', value: { done, total, failed } });
+  return { done, total, failed };
+}
+
+async function precacheAll(port) {
+  const r = await download(KNOWN(), port);
+  if (port) port.postMessage({ type: 'result', value: r });
+}
+
+async function packagesStatus() {
+  const cache = await caches.open(CACHE);
+  const have = new Set((await cache.keys()).map((r) => r.url));
+  return {
+    version: VERSION,
+    packages: PACKAGES.map((p) => ({
+      id: p.id,
+      label: p.label,
+      desc: p.desc,
+      tools: p.tools,
+      files: p.files.map(([f, raw, br]) => ({ f, raw, br, cached: have.has(abs(f)) })),
+    })),
+  };
+}
+
+// Deja guardados EXACTAMENTE los paquetes pedidos (la unión de sus archivos): descarga lo que falta y quita lo opcional que sobra.
+async function setPackages(ids, port, prune = true) {
+  // Una petición mal formada NO debe interpretarse como «ninguno» (vaciaría la caché opcional).
+  if (!Array.isArray(ids)) throw new Error('SET_PACKAGES necesita la lista de paquetes que se quieren guardar.');
+  const wanted = new Set(ids.filter((x) => typeof x === 'string'));
+  const want = new Set(PACKAGES.filter((p) => wanted.has(p.id)).flatMap((p) => p.files.map(([f]) => abs(f))));
+  const optional = new Set(ALL.map(abs)); // el núcleo nunca se quita
+  const cache = await caches.open(CACHE);
+  const have = new Set((await cache.keys()).map((r) => r.url));
+  // prune=false (resincronización silenciosa tras una actualización): solo descarga, nunca quita lo que el usuario guardó al usarlo.
+  const stale = prune ? [...have].filter((u) => optional.has(u) && !want.has(u)) : [];
+  await Promise.all(stale.map((u) => cache.delete(u)));
+  const r = await download(
+    [...want].filter((u) => !have.has(u)),
+    port,
+  );
+  if (port)
+    port.postMessage({
+      type: 'result',
+      value: { ...r, removed: stale.length, unknown: [...wanted].filter((x) => !PACKAGES.some((p) => p.id === x)) },
+    });
 }
 
 self.addEventListener('message', (event) => {
@@ -145,4 +192,13 @@ self.addEventListener('message', (event) => {
       ),
     );
   else if (d.type === 'PRECACHE_ALL') event.waitUntil(reply(precacheAll(port)));
+  else if (d.type === 'PACKAGES_STATUS')
+    event.waitUntil(
+      reply(
+        packagesStatus().then((value) => {
+          if (port) port.postMessage({ type: 'result', value });
+        }),
+      ),
+    );
+  else if (d.type === 'SET_PACKAGES') event.waitUntil(reply(setPackages(d.ids, port, d.prune !== false)));
 });
