@@ -1,6 +1,13 @@
 // Almacenamiento local seguro: nunca lanza (modo privado, cuota llena, JSON dañado…).
 const PREFIX = 'dt:';
-export const KEYS = { favorites: 'favorites', history: 'history', snippets: 'snippets', settings: 'settings', recent: 'recent' } as const;
+export const KEYS = {
+  favorites: 'favorites',
+  history: 'history',
+  snippets: 'snippets',
+  settings: 'settings',
+  recent: 'recent',
+  offlinePins: 'offline-pins',
+} as const;
 
 export function readJson<T>(key: string, fallback: T, validate?: (v: unknown) => T | null): T {
   try {

@@ -2,11 +2,21 @@
 export type PrecacheProgress = { done: number; total: number; failed: number };
 export type CacheStatus = { version: string; cached: number; total: number };
 
+/** Paquete opcional del modo sin conexión (ver build/offline-packages.ts). `raw` = bytes en disco, `br` = descarga estimada (Brotli). */
+export type PackageFile = { f: string; raw: number; br: number; cached: boolean };
+export type PackageInfo = { id: string; label: string; desc: string; tools: string; files: PackageFile[] };
+export type PackagesStatus = { version: string; packages: PackageInfo[] };
+export type SetPackagesResult = PrecacheProgress & { removed: number; unknown: string[] };
+
 export type PwaApi = {
   supported: () => boolean;
   register: (cb: { onWaiting: (activate: () => void) => void; onReload: () => void; onControlled: () => void }) => Promise<boolean>;
   precacheAll: (onProgress: (p: PrecacheProgress) => void) => Promise<PrecacheProgress>;
   cacheStatus: () => Promise<CacheStatus | null>;
+  /** Paquetes opcionales con su tamaño y qué archivos están ya guardados. */
+  packagesStatus: () => Promise<PackagesStatus | null>;
+  /** Deja guardados exactamente estos paquetes (descarga lo que falta; con `prune` quita lo demás). */
+  setPackages: (ids: string[], onProgress: (p: PrecacheProgress) => void, prune?: boolean) => Promise<SetPackagesResult>;
 };
 
 export const swSupported = () =>
@@ -47,7 +57,7 @@ async function register(cb: Parameters<PwaApi['register']>[0]): Promise<boolean>
   }
 }
 
-function request<T>(msg: { type: string }, onProgress?: (p: PrecacheProgress) => void, timeoutMs = 0): Promise<T> {
+function request<T>(msg: { type: string; [k: string]: unknown }, onProgress?: (p: PrecacheProgress) => void, timeoutMs = 0): Promise<T> {
   return new Promise<T>((resolve, reject) => {
     const target = navigator.serviceWorker?.controller;
     if (!target) return reject(new Error('El modo sin conexión aún no está activo: recarga la página e inténtalo de nuevo.'));
@@ -71,4 +81,6 @@ export const defaultPwaApi: PwaApi = {
   register,
   precacheAll: (on) => request<PrecacheProgress>({ type: 'PRECACHE_ALL' }, on),
   cacheStatus: () => request<CacheStatus>({ type: 'CACHE_STATUS' }, undefined, 4000).catch(() => null),
+  packagesStatus: () => request<PackagesStatus>({ type: 'PACKAGES_STATUS' }, undefined, 4000).catch(() => null),
+  setPackages: (ids, on, prune = true) => request<SetPackagesResult>({ type: 'SET_PACKAGES', ids, prune }, on),
 };

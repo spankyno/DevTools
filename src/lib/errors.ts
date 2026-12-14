@@ -8,7 +8,7 @@ export const TOO_DEEP_MESSAGE = 'el documento está anidado a demasiada profundi
 export function friendlyError(e: unknown): string {
   const m = e instanceof Error ? e.message : String(e);
   if (IMPORT_FAILED.test(m)) {
-    return 'No se pudo descargar esta herramienta (¿sin conexión, o hay una versión nueva?). Recarga la página e inténtalo de nuevo.';
+    return 'No se pudo descargar una librería de esta herramienta (¿sin conexión, o hay una versión nueva?). Con conexión, recarga la página e inténtalo de nuevo; sin ella, solo funcionan las librerías guardadas: déjala guardada antes en Ajustes → Uso sin conexión.';
   }
   // Se conserva el prefijo que añaden algunas herramientas («Línea 1, columna 800: …»).
   if (TOO_DEEP.test(m))

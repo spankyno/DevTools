@@ -42,6 +42,8 @@ export function detectTools(text: string): Suggestion[] {
     )
   )
     add('ssh-key', 95, 'Parece una clave pública SSH');
+  // Certificados X.509 en PEM (nunca claves privadas: esas las rechaza la herramienta)
+  if (/-----BEGIN (?:TRUSTED )?CERTIFICATE-----/.test(t)) add('x509', 95, 'Parece un certificado X.509');
   // Datos gzip (Base64 «H4sI…» o hexadecimal «1f8b08…») y zlib (Base64 «eJ…» / hex «78 9c»): solo si son largos para no confundirlos con texto
   if (/^H4sI[\w+/=-]{10,}$/.test(t) || /^(?:0x)?1f8b08[0-9a-f]{12,}$/i.test(t.replace(/[\s:]/g, ''))) add('gzip', 90, 'Parecen datos gzip');
 

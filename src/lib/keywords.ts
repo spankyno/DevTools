@@ -23,6 +23,7 @@ export const KEYWORDS: Record<string, string> = {
   'regex-library': 'regex expresion regular patron biblioteca ejemplos validar email ip uuid semver dni',
   calculator: 'calculadora cientifica matematicas calcular seno coseno logaritmo raiz factorial potencia trigonometria expresion',
   gzip: 'gz comprimir descomprimir zip deflate zlib brotli inflate crc compresion',
+  x509: 'certificado certificate x509 pem tls ssl https ca cadena chain san caducidad expiracion huella fingerprint openssl letsencrypt crt cer',
   'ssh-key': 'ssh clave publica authorized_keys huella fingerprint openssh ed25519 rsa ecdsa github',
   'rsa-keygen': 'clave publica privada pem par claves keypair',
   'aes-crypt': 'cifrar descifrar encrypt decrypt gcm',

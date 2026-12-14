@@ -1,4 +1,4 @@
-import type { ToolDef } from '../tools/types';
+import type { ToolListing } from '../tools/types';
 import { KEYWORDS } from './keywords';
 
 export const norm = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
@@ -11,7 +11,7 @@ const subsequence = (hay: string, tok: string) => {
 };
 
 type Fields = { name: string; id: string; cat: string; desc: string; kw: string };
-const fieldsOf = (t: ToolDef): Fields => ({
+const fieldsOf = (t: ToolListing): Fields => ({
   name: norm(t.name),
   id: norm(t.id),
   cat: norm(t.category),
@@ -35,7 +35,7 @@ function tokenScore(tok: string, f: Fields): number {
 }
 
 /** Puntuación de una herramienta para una consulta (todas las palabras deben coincidir). 0 = no coincide. */
-export function scoreTool(query: string, t: ToolDef): number {
+export function scoreTool(query: string, t: ToolListing): number {
   const toks = norm(query).split(/\s+/).filter(Boolean);
   if (!toks.length) return 0;
   const f = fieldsOf(t);
@@ -48,7 +48,7 @@ export function scoreTool(query: string, t: ToolDef): number {
   return total;
 }
 
-export function searchTools(query: string, tools: ToolDef[], boost: (id: string) => number = () => 0): ToolDef[] {
+export function searchTools<T extends ToolListing>(query: string, tools: T[], boost: (id: string) => number = () => 0): T[] {
   // En empate manda el orden del registro (p. ej. «json» → JSON Formatter antes que JSON Diff).
   return tools
     .map((t, i) => ({ t, i, s: scoreTool(query, t) }))
