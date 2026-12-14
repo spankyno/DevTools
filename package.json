@@ -1,20 +1,25 @@
 {
   "name": "devtools-toolbox",
-  "version": "1.6.0",
+  "version": "1.6.4",
   "private": true,
   "type": "module",
   "engines": {
     "node": ">=22.12"
   },
   "scripts": {
+    "predev": "node scripts/gen-index.mjs",
     "dev": "vite --host 0.0.0.0",
+    "prebuild": "node scripts/gen-index.mjs",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
     "test": "vitest run",
     "typecheck": "tsc -p tsconfig.test.json",
-    "format": "prettier --write \"{src,build}/**/*.{ts,tsx,js}\" \"*.ts\"",
-    "format:check": "prettier --check \"{src,build}/**/*.{ts,tsx,js}\" \"*.ts\"",
-    "check": "npm run format:check && npm run typecheck && npm test && npm run build"
+    "format": "prettier --write \"{src,build,e2e}/**/*.{ts,tsx,js,mjs}\" \"*.ts\"",
+    "format:check": "prettier --check \"{src,build,e2e}/**/*.{ts,tsx,js,mjs}\" \"*.ts\"",
+    "check": "npm run gen:index -- --check && npm run format:check && npm run typecheck && npm test && npm run build",
+    "gen:index": "node scripts/gen-index.mjs",
+    "e2e": "playwright test",
+    "e2e:chromium": "playwright test --project=chromium"
   },
   "dependencies": {
     "ajv": "^8.20.0",
@@ -39,6 +44,8 @@
     "yaml": "^2.9.1"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@playwright/test": "^1.66.0",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/react": "^16.3.3",
     "@testing-library/user-event": "^14.6.13",

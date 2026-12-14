@@ -14,6 +14,26 @@ export default defineConfig({
   // El aviso se sube a 1 MB para no tapar un crecimiento real del trozo de entrada (hoy ≈ 520 kB; hay un presupuesto en build/integration.test.ts).
   build: { chunkSizeWarningLimit: 1000 },
   // Workers como módulos ES (el del motor SQL importa sql.js y su WASM).
-  worker: { format: 'es' },
+  worker: {
+    format: 'es',
+    rollupOptions: {
+      output: {
+        // Nombres EXPLÍCITOS para los trozos de librerías del Worker: los paquetes del modo sin conexión (build/offline-packages.ts) se reconocen por
+        // ellos. Con los nombres por defecto («main», «libesm», «estree»…) una actualización de la librería los cambiaría en silencio.
+        chunkFileNames: (chunk: { moduleIds?: string[]; name: string }) => {
+          const ids = (chunk.moduleIds ?? []).map((m) => m.replace(/\\/g, '/'));
+          const has = (re: RegExp) => ids.some((m) => re.test(m));
+          if (has(/\/src\/tools\/engines\/_shared\./)) return 'assets/pkg-engine-shared-[hash].js'; // lo comparten los motores de Terser y SVGO
+          if (has(/\/node_modules\/terser\//)) return 'assets/pkg-terser-[hash].js';
+          if (has(/\/node_modules\/svgo\//)) return 'assets/pkg-svgo-[hash].js';
+          if (has(/\/node_modules\/diff\//)) return 'assets/pkg-diff-[hash].js';
+          if (has(/\/node_modules\/prettier\/standalone/)) return 'assets/pkg-prettier-standalone-[hash].js';
+          const plugin = ids.map((m) => /\/node_modules\/prettier\/plugins\/([a-z]+)/.exec(m)?.[1]).find(Boolean);
+          if (plugin) return `assets/pkg-prettier-${plugin}-[hash].js`;
+          return 'assets/[name]-[hash].js';
+        },
+      },
+    },
+  },
   test: { environment: 'node', include: ['src/**/*.test.{ts,tsx}', 'build/**/*.test.ts'] },
 });
