@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { SHORTCUTS, formatKeys } from '../lib/hotkeys';
 import type { Settings } from '../hooks/settings';
 import type { PwaState } from '../hooks/usePwa';
+import { formatBytes, pkgSize, pkgState, savedIds, selectionPlan } from '../lib/offlinepkgs';
 import Modal from './Modal';
 
 export type SettingsSection = 'privacy' | 'offline' | 'shortcuts';
@@ -42,6 +43,23 @@ export default function SettingsDialog({
     if (open && section) setTimeout(() => ref.current?.querySelector(`#settings-${section}`)?.scrollIntoView?.({ block: 'start' }), 0);
   }, [open, section]);
   const p = pwa.precache;
+  // Paquetes opcionales: se parte de los que ya están guardados (o fijados) y «Aplicar» deja guardados exactamente los marcados.
+  const pk = useMemo(() => pwa.packages?.packages ?? [], [pwa.packages]);
+  const [picked, setPicked] = useState<Set<string> | null>(null);
+  const sel = useMemo(
+    () => picked ?? new Set([...savedIds(pk), ...pwa.pins.filter((id) => pk.some((x) => x.id === id))]),
+    [picked, pk, pwa.pins],
+  );
+  const plan = useMemo(() => selectionPlan(pk, sel), [pk, sel]);
+  const pending = plan.download.files + plan.remove.files > 0;
+  const pkgRunning = pwa.pkgOp.status === 'running';
+  const allDownload = useMemo(() => selectionPlan(pk, new Set(pk.map((x) => x.id))).total.download, [pk]);
+  const toggle = (id: string) =>
+    setPicked((prev) => new Set(((s0) => (s0.has(id) ? [...s0].filter((x) => x !== id) : [...s0, id]))(prev ?? sel)));
+  const apply = async () => {
+    await pwa.applyPackages([...sel]);
+    setPicked(null);
+  };
   const [confirm, setConfirm] = useState<string | null>(null);
   useEffect(() => {
     if (!open) setConfirm(null);
@@ -124,13 +142,83 @@ export default function SettingsDialog({
           ) : (
             <>
               <p className="lib-note">
-                Las herramientas ligeras ya funcionan sin conexión. Las que usan librerías grandes (Prettier, SVGO, Terser…) se guardan la
-                primera vez que las usas, o todas a la vez con este botón (puede descargar varios MB).
+                Las herramientas ligeras ya funcionan sin conexión. Las que usan librerías grandes (Prettier, SVGO, Terser, SQLite…) se
+                guardan solas la primera vez que las usas
+                {allDownload ? `; también puedes dejarlas listas de antemano (todo son ≈ ${formatBytes(allDownload)} de descarga)` : ''}.
               </p>
               {pwa.status && (
                 <p className="lib-note">
                   {pwa.status.cached} de {pwa.status.total} archivos guardados · versión {pwa.status.version.slice(0, 8)}
                 </p>
+              )}
+              {pk.length > 0 && (
+                <fieldset className="pkg-box" disabled={pkgRunning}>
+                  <legend>Paquetes opcionales</legend>
+                  <p className="lib-note">
+                    Marca los que quieras tener sin conexión y pulsa «Aplicar». Se descargan comprimidos y ocupan más en disco. Un paquete
+                    que quites se vuelve a guardar solo si usas su herramienta con conexión.
+                  </p>
+                  <ul className="pkg-list">
+                    {pk.map((x) => {
+                      const st = pkgState(x);
+                      const sz = pkgSize(x);
+                      return (
+                        <li key={x.id}>
+                          <input type="checkbox" id={`pkg-${x.id}`} checked={sel.has(x.id)} onChange={() => toggle(x.id)} />
+                          <label htmlFor={`pkg-${x.id}`}>
+                            <span className="pkg-name">{x.label}</span>
+                            <span className="pkg-tools">{x.tools}</span>
+                          </label>
+                          <span className="pkg-size">
+                            {formatBytes(sz.download)} <small>· {formatBytes(sz.disk)} en disco</small>
+                          </span>
+                          <span className={`pkg-state ${st}`}>
+                            {st === 'saved' ? 'Guardado' : st === 'partial' ? 'Parcial' : 'No guardado'}
+                          </span>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                  <p className="lib-note" role="status" aria-live="polite">
+                    {pending
+                      ? [
+                          plan.download.files
+                            ? `Se descargarán ${plan.download.files} archivo(s) (≈ ${formatBytes(plan.download.download)}).`
+                            : '',
+                          plan.remove.files
+                            ? `Se quitarán ${plan.remove.files} archivo(s) (${formatBytes(plan.remove.disk)} en disco).`
+                            : '',
+                        ]
+                          .filter(Boolean)
+                          .join(' ')
+                      : `Sin cambios pendientes. Elegido: ${formatBytes(plan.total.download)} de descarga, ${formatBytes(plan.total.disk)} en disco.`}
+                  </p>
+                  <div className="settings-actions">
+                    <button className="subtle" disabled={!pending || pkgRunning || (plan.download.files > 0 && !online)} onClick={apply}>
+                      {pkgRunning ? 'Aplicando…' : 'Aplicar'}
+                    </button>
+                    <button className="subtle" disabled={pkgRunning} onClick={() => setPicked(new Set(pk.map((x) => x.id)))}>
+                      Marcar todos
+                    </button>
+                    <button className="subtle" disabled={pkgRunning} onClick={() => setPicked(new Set())}>
+                      Desmarcar todos
+                    </button>
+                  </div>
+                  {pkgRunning && (
+                    <progress value={pwa.pkgOp.done} max={Math.max(1, pwa.pkgOp.total)} aria-label="Progreso de los paquetes" />
+                  )}
+                  {pwa.pkgOp.status === 'done' && (
+                    <p className="lib-msg" role="status">
+                      Listo. {pwa.pkgOp.total ? `${pwa.pkgOp.total} archivo(s) descargados. ` : ''}
+                      {pwa.pkgOp.removed ? `${pwa.pkgOp.removed} archivo(s) quitados.` : ''}
+                    </p>
+                  )}
+                  {pwa.pkgOp.status === 'error' && (
+                    <p className="lib-msg err" role="alert">
+                      {pwa.pkgOp.message ?? 'No se pudo completar.'}
+                    </p>
+                  )}
+                </fieldset>
               )}
               <button className="subtle" disabled={p.status === 'running' || !online} onClick={pwa.prepareOffline}>
                 {p.status === 'running' ? 'Descargando…' : 'Preparar todo para usar sin conexión'}

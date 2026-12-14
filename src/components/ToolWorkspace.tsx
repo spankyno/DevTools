@@ -1,11 +1,12 @@
 import { forwardRef, useEffect, useRef, useState } from 'react';
-import { ArrowRight, Bookmark, Check, ClipboardPaste, Copy, Download, Lock, Play, RotateCcw, Sparkles, Star, Upload } from 'lucide-react';
-import type { FileResult, OptionValue, Opts, ToolDef } from '../tools/types';
+import { ArrowRight, Bookmark, Check, ClipboardPaste, Copy, Download, Play, RotateCcw, Sparkles, Square, Upload } from 'lucide-react';
+import type { FileResult, OptionValue, Opts, RunCtx, ToolDef } from '../tools/types';
 import { buildExport, exportItems, type ExportId } from '../lib/export';
 import { formatCopy, READ_MESSAGES, readClipboardText, writeClipboardText, type CopyKind } from '../lib/clipboard';
 import { friendlyError } from '../lib/errors';
 import type { Notify } from '../hooks/useToasts';
 import OptionsBar from './OptionsBar';
+import ToolHead from './ToolHead';
 import JsonTree from './JsonTree';
 import SandboxFrame from './SandboxFrame';
 import MenuButton from './Menu';
@@ -48,14 +49,24 @@ const ToolWorkspace = forwardRef<HTMLElement, Props>(function ToolWorkspace(
   const [snipName, setSnipName] = useState('');
   const [snipError, setSnipError] = useState('');
   const runId = useRef(0);
+  const abortRef = useRef<AbortController | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const latest = useRef<Record<string, () => void>>({});
 
-  async function exec(job: () => string | FileResult | Promise<string | FileResult>): Promise<boolean> {
+  async function exec(job: (ctx: RunCtx) => string | FileResult | Promise<string | FileResult>): Promise<boolean> {
     const id = ++runId.current;
+    const ac = new AbortController();
+    abortRef.current = ac;
     setBusy(true);
     try {
-      const res = await job();
+      // «Cancelar» libera la interfaz al instante aunque la herramienta no atienda la señal (su resultado tardío se ignora por runId).
+      const aborted = new Promise<never>((_, reject) => {
+        const cancelled = Object.assign(new Error('Ejecución cancelada.'), { name: 'CancelledError' });
+        if (ac.signal.aborted) reject(cancelled);
+        else ac.signal.addEventListener('abort', () => reject(cancelled), { once: true });
+      });
+      aborted.catch(() => undefined); // si nadie llega a esperarla, no es un rechazo sin atender
+      const res = await Promise.race([Promise.resolve().then(() => job({ signal: ac.signal })), aborted]);
       const out = typeof res === 'string' ? res : res.text;
       if (id === runId.current) {
         setOutput(out);
@@ -65,15 +76,30 @@ const ToolWorkspace = forwardRef<HTMLElement, Props>(function ToolWorkspace(
       return true;
     } catch (e) {
       if (id === runId.current) {
-        setOutput('Error: ' + friendlyError(e));
-        setError(true);
+        // «Cancelar» no es un error: se cierra el Worker y se avisa con un texto neutro.
+        const cancelled = (e as Error)?.name === 'CancelledError';
+        setOutput(cancelled ? 'Ejecución cancelada.' : 'Error: ' + friendlyError(e));
+        setError(!cancelled);
         setFiles([]);
       }
       return false;
     } finally {
-      if (id === runId.current) setBusy(false);
+      if (id === runId.current) {
+        setBusy(false);
+        abortRef.current = null;
+      }
     }
   }
+
+  const cancel = () => abortRef.current?.abort();
+  // Al cambiar de herramienta o cerrar la página, lo que siga en marcha en un Worker se cancela.
+  useEffect(
+    () => () => {
+      runId.current++; // el resultado de lo que se cancele al desmontar ya no se pinta
+      abortRef.current?.abort();
+    },
+    [],
+  );
 
   // Herramientas «en vivo» (p. ej. Unix Time Now): se actualizan solas mientras están abiertas.
   useEffect(() => {
@@ -101,7 +127,7 @@ const ToolWorkspace = forwardRef<HTMLElement, Props>(function ToolWorkspace(
   const run = async () => {
     if (busy) return;
     const rec = { input, extra, opts };
-    if (await exec(() => tool.run(input, extra, opts))) onRan(rec);
+    if (await exec((ctx) => tool.run(input, extra, opts, ctx))) onRan(rec);
   };
   const onFile = (f?: File) => {
     if (f && tool.runFile) exec(() => tool.runFile!(f, opts));
@@ -179,28 +205,7 @@ const ToolWorkspace = forwardRef<HTMLElement, Props>(function ToolWorkspace(
   const hasOutput = !!output && !error;
   return (
     <section className="workspace" ref={ref} aria-label={tool.name}>
-      <div className="workspace-head">
-        <div>
-          <div className="tool-kicker">
-            {tool.category.toUpperCase()} <span>•</span> UTILIDAD
-            {sensitive && (
-              <span className="private-pill" title="Esta herramienta maneja secretos: nunca se guarda en el historial ni en snippets.">
-                <Lock size={11} /> Privada
-              </span>
-            )}
-          </div>
-          <h2>{tool.name}</h2>
-          <p>{tool.desc}</p>
-        </div>
-        <button
-          className={'favorite ' + (favorite ? 'selected' : '')}
-          onClick={onToggleFavorite}
-          aria-label={favorite ? 'Quitar de favoritos' : 'Añadir a favoritos'}
-          aria-pressed={favorite}
-        >
-          <Star size={17} fill={favorite ? 'currentColor' : 'none'} />
-        </button>
-      </div>
+      <ToolHead tool={tool} sensitive={sensitive} favorite={favorite} onToggleFavorite={onToggleFavorite} />
 
       <div className="editor-grid">
         <div className="panel">
@@ -318,6 +323,11 @@ const ToolWorkspace = forwardRef<HTMLElement, Props>(function ToolWorkspace(
               >
                 <Bookmark size={14} /> Guardar snippet
               </button>
+              {busy && tool.cancelable && (
+                <button className="btn" onClick={cancel} title="Detiene la ejecución en segundo plano">
+                  <Square size={13} fill="currentColor" /> Cancelar
+                </button>
+              )}
               <button className="run-btn" onClick={run} disabled={busy} aria-keyshortcuts="Control+Enter Meta+Enter">
                 <Play size={14} fill="currentColor" />{' '}
                 {busy ? 'Procesando…' : (tool.runLabel ?? (tool.noInput ? 'Generar' : 'Ejecutar herramienta'))} <ArrowRight size={14} />
@@ -373,7 +383,13 @@ const ToolWorkspace = forwardRef<HTMLElement, Props>(function ToolWorkspace(
           ) : showResult && tool.view === 'tree' ? (
             <JsonTree text={output} />
           ) : (
-            <pre className={output ? (error ? 'result error' : 'result') : 'empty-result'}>
+            <pre
+              className={output ? (error ? 'result error' : 'result') : 'empty-result'}
+              // zona con scroll: debe poder enfocarse con el teclado para desplazarla (WCAG 2.1.1)
+              tabIndex={0}
+              role="region"
+              aria-label="Resultado"
+            >
               {output || 'El resultado aparecerá aquí cuando ejecutes la herramienta.'}
             </pre>
           )}

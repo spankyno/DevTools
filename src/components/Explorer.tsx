@@ -1,11 +1,12 @@
 import { ArrowRight, Search, Star } from 'lucide-react';
-import type { ToolDef } from '../tools/types';
+import type { ToolListing } from '../tools/types';
+import { preloadTool } from '../tools/catalog';
 
 type Props = {
   query: string;
   onQuery: (q: string) => void;
   title: string;
-  visible: ToolDef[];
+  visible: ToolListing[];
   active: string;
   favorites: string[];
   emptyMessage: string;
@@ -38,7 +39,13 @@ export default function Explorer({ query, onQuery, title, visible, active, favor
         </div>
         <div className="tool-grid">
           {visible.map((t) => (
-            <button key={t.id} className={'tool-card ' + (active === t.id ? 'chosen' : '')} onClick={() => onSelect(t.id)}>
+            <button
+              key={t.id}
+              className={'tool-card ' + (active === t.id ? 'chosen' : '')}
+              onClick={() => onSelect(t.id)}
+              onPointerEnter={() => preloadTool(t.id)}
+              onFocus={() => preloadTool(t.id)}
+            >
               <div className="card-top">
                 <div className="tool-icon">{t.icon}</div>
                 <span className="card-arrow">

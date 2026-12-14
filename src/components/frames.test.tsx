@@ -17,7 +17,12 @@ afterEach(() => {
 const open = (hash: string, name: string) => {
   window.location.hash = hash;
   render(<App pwaEnabled={false} />);
-  return screen.findByRole('region', { name });
+  // la herramienta se carga bajo demanda: hay que esperar a que el marcador (aria-busy) deje paso al workspace
+  return waitFor(() => {
+    const r = screen.getByRole('region', { name });
+    expect(r.getAttribute('aria-busy')).not.toBe('true');
+    return r;
+  });
 };
 const runButton = (region: HTMLElement) => within(region).getByRole('button', { name: /Ejecutar|Ejecutar código/ });
 

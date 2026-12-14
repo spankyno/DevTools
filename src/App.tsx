@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { History, Menu, Moon, Search, Settings as SettingsIcon, Sun, WifiOff } from 'lucide-react';
-import { categories, isSensitive, toolById, tools } from './tools/registry';
+import { categories, isSensitive, toolById, tools } from './tools/catalog';
+import { useTool } from './hooks/useTool';
 import type { Opts } from './tools/types';
 import { detectTools, type Suggestion } from './lib/detect';
 import { SHORTCUTS, formatKeys, matchShortcut, type Command } from './lib/hotkeys';
@@ -26,6 +27,7 @@ import { usePwa } from './hooks/usePwa';
 import { useToasts } from './hooks/useToasts';
 import Sidebar from './components/Sidebar';
 import Explorer from './components/Explorer';
+import ToolLoading from './components/ToolLoading';
 import ToolWorkspace, { type Initial, type SaveReason } from './components/ToolWorkspace';
 import CommandPalette, { type Cmd } from './components/CommandPalette';
 import LibraryPanel, { type LibraryTab } from './components/LibraryPanel';
@@ -87,8 +89,9 @@ export default function App({ pwaApi, pwaEnabled }: AppProps = {}) {
   const theme = settings.theme === 'system' ? (prefersDark ? 'dark' : 'light') : settings.theme;
   const workspaceRef = useRef<HTMLElement>(null);
 
-  const tool = toolById.get(active) ?? tools[0];
-  const sensitive = isSensitive(tool);
+  const meta = toolById.get(active) ?? tools[0];
+  const { tool, error: loadError, retry: retryLoad } = useTool(meta.id);
+  const sensitive = isSensitive(meta);
   const counts = useMemo(() => Object.fromEntries(categories.slice(1).map((c) => [c, tools.filter((t) => t.category === c).length])), []);
 
   const visible = useMemo(() => {
@@ -124,8 +127,17 @@ export default function App({ pwaApi, pwaEnabled }: AppProps = {}) {
     return () => window.removeEventListener('hashchange', onHash);
   }, []);
   useEffect(() => {
-    document.title = `${tool.name} · DevTools Toolbox`;
-  }, [tool.name]);
+    document.title = `${meta.name} · DevTools Toolbox`;
+  }, [meta.name]);
+  // El menú lateral (móvil) se cierra con Escape, como cualquier panel superpuesto.
+  useEffect(() => {
+    if (!sidebar) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !e.defaultPrevented) setSidebar(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [sidebar]);
 
   const toggleFavorite = useCallback(
     () => setFavorites((f) => (f.includes(active) ? f.filter((x) => x !== active) : [...f, active])),
@@ -136,20 +148,20 @@ export default function App({ pwaApi, pwaEnabled }: AppProps = {}) {
   const onRan = useCallback(
     (rec: { input: string; extra: string; opts: Opts }) => {
       if (settings.recordHistory && isRecordable(sensitive, rec.input, rec.extra))
-        setHistory((h) => addEntry(h, { toolId: tool.id, ...rec }));
+        setHistory((h) => addEntry(h, { toolId: meta.id, ...rec }));
     },
-    [settings.recordHistory, sensitive, tool.id, setHistory],
+    [settings.recordHistory, sensitive, meta.id, setHistory],
   );
 
   const onSaveSnippet = useCallback(
     (d: { name: string; input: string; extra: string; opts: Opts }): SaveReason => {
-      const res = addSnippet(snippets, { toolId: tool.id, ...d }, sensitive);
+      const res = addSnippet(snippets, { toolId: meta.id, ...d }, sensitive);
       if (!res.ok) return res.reason;
       setSnippets(res.list);
       notify('Snippet guardado', { kind: 'success' });
       return 'ok';
     },
-    [snippets, tool.id, sensitive, setSnippets, notify],
+    [snippets, meta.id, sensitive, setSnippets, notify],
   );
 
   const pasteAndSuggest = useCallback(async () => {
@@ -189,6 +201,7 @@ export default function App({ pwaApi, pwaEnabled }: AppProps = {}) {
     resetRecent();
     resetHistory();
     resetSnippets();
+    pwa.resetPins();
     clearAll();
     notify('Se han borrado todos tus datos locales.', { kind: 'success' });
   };
@@ -339,7 +352,8 @@ export default function App({ pwaApi, pwaEnabled }: AppProps = {}) {
           <button
             className="search-trigger"
             onClick={() => setPalette(true)}
-            aria-label="Búsqueda rápida"
+            // el texto visible se oculta en pantallas estrechas: el nombre accesible lo lleva siempre y contiene el texto visible (WCAG 2.5.3)
+            aria-label={`Buscar herramientas… ${formatKeys('Mod+K')}`}
             aria-keyshortcuts="Control+K Meta+K"
           >
             <Search size={15} /> <span>Buscar herramientas…</span> <kbd>{formatKeys('Mod+K')}</kbd>
@@ -375,18 +389,30 @@ export default function App({ pwaApi, pwaEnabled }: AppProps = {}) {
             emptyMessage={emptyMessage}
             onSelect={(id) => select(id)}
           />
-          <ToolWorkspace
-            key={`${tool.id}:${restore.nonce}`}
-            ref={workspaceRef}
-            tool={tool}
-            favorite={favorites.includes(tool.id)}
-            onToggleFavorite={toggleFavorite}
-            initial={restore.initial}
-            sensitive={sensitive}
-            notify={notify}
-            onRan={onRan}
-            onSaveSnippet={onSaveSnippet}
-          />
+          {tool ? (
+            <ToolWorkspace
+              key={`${tool.id}:${restore.nonce}`}
+              ref={workspaceRef}
+              tool={tool}
+              favorite={favorites.includes(tool.id)}
+              onToggleFavorite={toggleFavorite}
+              initial={restore.initial}
+              sensitive={sensitive}
+              notify={notify}
+              onRan={onRan}
+              onSaveSnippet={onSaveSnippet}
+            />
+          ) : (
+            <ToolLoading
+              ref={workspaceRef}
+              meta={meta}
+              sensitive={sensitive}
+              favorite={favorites.includes(meta.id)}
+              onToggleFavorite={toggleFavorite}
+              error={loadError}
+              onRetry={retryLoad}
+            />
+          )}
           <footer>
             <span>© 2026 DevTools Toolbox</span>
             <span>

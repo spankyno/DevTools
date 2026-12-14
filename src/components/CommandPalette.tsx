@@ -1,6 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent as RKeyboardEvent } from 'react';
 import { Command, Search, Zap } from 'lucide-react';
-import type { ToolDef } from '../tools/types';
+import type { ToolListing } from '../tools/types';
 import { norm, scoreTool, searchTools } from '../lib/search';
 import Modal from './Modal';
 
@@ -9,7 +9,7 @@ type Item = { key: string; group: string; title: string; sub: string; kind: 'too
 type Props = {
   open: boolean;
   onClose: () => void;
-  tools: ToolDef[];
+  tools: ToolListing[];
   recent: string[];
   favorites: string[];
   commands: Cmd[];
@@ -34,7 +34,7 @@ export default function CommandPalette({ open, onClose, tools, recent, favorites
   useEffect(() => setActive(0), [q]);
 
   const items = useMemo<Item[]>(() => {
-    const toolItem = (t: ToolDef, group: string): Item => ({
+    const toolItem = (t: ToolListing, group: string): Item => ({
       key: `t:${t.id}`,
       group,
       title: t.name,
@@ -57,7 +57,7 @@ export default function CommandPalette({ open, onClose, tools, recent, favorites
       const take = (ids: string[], group: string, n: number) =>
         ids
           .map((id) => byId.get(id))
-          .filter((t): t is ToolDef => !!t && !seen.has(t.id))
+          .filter((t): t is ToolListing => !!t && !seen.has(t.id))
           .slice(0, n)
           .map((t) => {
             seen.add(t.id);

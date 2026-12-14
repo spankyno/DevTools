@@ -45,12 +45,19 @@ function setup(props: { pwaApi?: PwaApi; pwaEnabled?: boolean } = {}) {
   render(<App pwaEnabled={false} {...props} />);
   return user;
 }
-const tool = (name: string) => screen.getByRole('region', { name });
+// La herramienta se carga bajo demanda: mientras tanto hay un marcador con el mismo nombre accesible y aria-busy.
+// Este helper falla (y waitFor reintenta) hasta que está cargada de verdad.
+const tool = (name: string) => {
+  const r = screen.getByRole('region', { name });
+  if (r.getAttribute('aria-busy') === 'true') throw new Error(`«${name}» aún se está cargando`);
+  return r;
+};
 const JSON_TOOL = 'JSON Formatter / Validator';
 const setInput = (name: string, value: string, label = 'Entrada') =>
   fireEvent.change(within(tool(name)).getByLabelText(label), { target: { value } });
 const run = async (user: User, name = JSON_TOOL) => {
-  await user.click(within(tool(name)).getByRole('button', { name: /Ejecutar|Generar|Enviar|Ejecutar código/ }));
+  const button = await waitFor(() => within(tool(name)).getByRole('button', { name: /Ejecutar|Generar|Enviar|Ejecutar código/ }));
+  await user.click(button);
 };
 const key = (user: User, k: string) => user.keyboard(k);
 const ctrlK = (user: User) => key(user, '{Control>}k{/Control}');
@@ -75,25 +82,29 @@ function fakePwa(over: Partial<PwaApi> = {}) {
       return { done: 3, total: 3, failed: 0 };
     }),
     cacheStatus: vi.fn(async () => ({ version: 'abcdef1234567890', cached: 2, total: 3 })),
+    packagesStatus: vi.fn(async () => ({ version: 'abcdef1234567890', packages: [] })),
+    setPackages: vi.fn(async () => ({ done: 0, total: 0, failed: 0, removed: 0, unknown: [] })),
     ...over,
   };
   return { api, ref };
 }
 
 describe('inicio', () => {
-  it('muestra el explorador antes que la herramienta y pone el título', () => {
+  it('muestra el explorador antes que la herramienta y pone el título', async () => {
     setup();
     const explorer = document.querySelector('.catalog')!,
-      ws = tool(JSON_TOOL);
+      ws = await waitFor(() => tool(JSON_TOOL));
     expect(explorer.compareDocumentPosition(ws) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(document.title).toBe(`${JSON_TOOL} · DevTools Toolbox`);
   });
-  it('migra los favoritos de la versión anterior', () => {
+  it('migra los favoritos de la versión anterior', async () => {
     localStorage.setItem('dt-favs', '["json","nope"]');
     setup();
     expect(localStorage.getItem('dt-favs')).toBeNull();
     expect(stored('favorites')).toContain('json');
-    expect(within(tool(JSON_TOOL)).getByRole('button', { name: 'Quitar de favoritos' })).toBeTruthy();
+    // la cabecera (con el favorito) sale del índice: está desde el primer pintado, incluso mientras carga la herramienta
+    expect(screen.getByRole('button', { name: 'Quitar de favoritos' })).toBeTruthy();
+    await waitFor(() => within(tool(JSON_TOOL)).getByRole('button', { name: 'Quitar de favoritos' }));
   });
   it('ignora datos corruptos del almacenamiento', () => {
     localStorage.setItem('dt:history', '{no json');
@@ -130,7 +141,7 @@ describe('búsqueda rápida (Ctrl+K)', () => {
   });
   it('Esc cierra sin cambiar y devuelve el foco; Ctrl+K alterna', async () => {
     const user = setup();
-    const trigger = screen.getByRole('button', { name: 'Búsqueda rápida' });
+    const trigger = screen.getByRole('button', { name: /^Buscar herramientas/ });
     trigger.focus();
     await ctrlK(user);
     expect(dlg('Búsqueda rápida')).toBeTruthy();
@@ -779,6 +790,163 @@ describe('sin conexión y actualizaciones', () => {
     await user2.click(within(dlg('Ajustes y ayuda')).getByRole('button', { name: 'Preparar todo para usar sin conexión' }));
     expect((await within(dlg('Ajustes y ayuda')).findByRole('alert')).textContent).toContain('aún no está activo');
   });
+  describe('paquetes opcionales del modo sin conexión', () => {
+    const F = (f: string, raw: number, br: number, cached = false) => ({ f, raw, br, cached });
+    // «std» lo comparten TS y CSS (como el núcleo de Prettier). Estado inicial: TS parcial, CSS guardado, SVGO sin guardar.
+    const status = () => ({
+      version: 'abcdef1234567890',
+      packages: [
+        {
+          id: 'prettier-ts',
+          label: 'Prettier: TypeScript',
+          desc: '',
+          tools: 'Code Formatter (TypeScript)',
+          files: [F('std', 100_000, 30_000, true), F('ts', 900_000, 270_000)],
+        },
+        {
+          id: 'prettier-css',
+          label: 'Prettier: CSS, SCSS y Less',
+          desc: '',
+          tools: 'Code Formatter (CSS)',
+          files: [F('std', 100_000, 30_000, true), F('css', 160_000, 40_000, true)],
+        },
+        { id: 'svgo', label: 'SVGO: optimizar SVG', desc: '', tools: 'SVG Optimizer', files: [F('svgo', 565_000, 118_000)] },
+      ],
+    });
+    const open = async (over: Partial<PwaApi> = {}) => {
+      const { api, ref } = fakePwa({ packagesStatus: vi.fn(async () => status()), ...over });
+      const user = setup({ pwaApi: api, pwaEnabled: true });
+      await waitFor(() => expect(ref.cb).toBeTruthy());
+      act(() => ref.cb!.onControlled());
+      await key(user, ',');
+      const d = dlg('Ajustes y ayuda');
+      await within(d).findByText('Paquetes opcionales');
+      return { api, user, d };
+    };
+    const box = (d: HTMLElement, name: string | RegExp) => within(d).getByRole('checkbox', { name }) as HTMLInputElement;
+
+    it('lista los paquetes con su tamaño de descarga y de disco, y su estado en texto', async () => {
+      const { d } = await open();
+      const row = (n: string) =>
+        within(d)
+          .getByRole('checkbox', { name: new RegExp(n) })
+          .closest('li')!;
+      expect(row('Prettier: TypeScript').textContent).toMatch(/300 kB.*1,0 MB en disco.*Parcial/);
+      expect(row('Prettier: CSS').textContent).toMatch(/70 kB.*260 kB en disco.*Guardado/);
+      expect(row('SVGO').textContent).toMatch(/118 kB.*565 kB en disco.*No guardado/);
+      expect(row('SVGO').textContent).toContain('SVG Optimizer');
+    });
+
+    it('de inicio marca lo ya guardado y no hay nada que aplicar', async () => {
+      const { d } = await open();
+      expect(box(d, /CSS/).checked).toBe(true);
+      expect(box(d, /TypeScript/).checked).toBe(false);
+      expect(box(d, /SVGO/).checked).toBe(false);
+      expect(within(d).getByText(/Sin cambios pendientes. Elegido: 70 kB de descarga, 260 kB en disco./)).toBeTruthy();
+      expect((within(d).getByRole('button', { name: 'Aplicar' }) as HTMLButtonElement).disabled).toBe(true);
+    });
+
+    it('al marcar y desmarcar resume qué se descargará y qué se quitará (sin quitar lo compartido)', async () => {
+      const { d, user } = await open();
+      await user.click(box(d, /SVGO/));
+      expect(within(d).getByText('Se descargarán 1 archivo(s) (≈ 118 kB).')).toBeTruthy();
+      await user.click(box(d, /SVGO/)); // vuelve al estado inicial
+      await user.click(box(d, /TypeScript/));
+      await user.click(box(d, /CSS/));
+      // «std» se queda (lo usa TS); solo se quita «css»
+      expect(within(d).getByText('Se descargarán 1 archivo(s) (≈ 270 kB). Se quitarán 1 archivo(s) (160 kB en disco).')).toBeTruthy();
+      await user.click(box(d, /TypeScript/)); // ya nadie usa «std»: se quitan los dos
+      expect(within(d).getByText('Se quitarán 2 archivo(s) (260 kB en disco).')).toBeTruthy();
+    });
+
+    it('«Aplicar» manda exactamente lo marcado, muestra el resultado y se vuelve a derivar del estado real', async () => {
+      const setPackages = vi.fn(async (_ids: string[], on: (p: { done: number; total: number; failed: number }) => void) => {
+        on({ done: 1, total: 1, failed: 0 });
+        return { done: 1, total: 1, failed: 0, removed: 0, unknown: [] as string[] };
+      });
+      const { d, user, api } = await open({ setPackages });
+      await user.click(box(d, /SVGO/));
+      await user.click(within(d).getByRole('button', { name: 'Aplicar' }));
+      expect(await within(d).findByText(/Listo\. 1 archivo\(s\) descargados\./)).toBeTruthy();
+      expect(setPackages).toHaveBeenCalledTimes(1);
+      expect([...setPackages.mock.calls[0][0]].sort()).toEqual(['prettier-css', 'svgo']);
+      expect(stored('offline-pins')).toEqual(['prettier-css', 'svgo']);
+      expect(api.packagesStatus).toHaveBeenCalledTimes(2); // al activarse y tras aplicar
+    });
+
+    it('«Marcar todos» y «Desmarcar todos»', async () => {
+      const { d, user } = await open();
+      await user.click(within(d).getByRole('button', { name: 'Marcar todos' }));
+      expect([/TypeScript/, /CSS/, /SVGO/].every((n) => box(d, n).checked)).toBe(true);
+      await user.click(within(d).getByRole('button', { name: 'Desmarcar todos' }));
+      expect([/TypeScript/, /CSS/, /SVGO/].some((n) => box(d, n).checked)).toBe(false);
+      expect(within(d).getByText(/Se quitarán 2 archivo\(s\)/)).toBeTruthy();
+    });
+
+    it('sin conexión no se puede aplicar una descarga, pero sí quitar paquetes', async () => {
+      const { d, user } = await open();
+      act(() => {
+        window.dispatchEvent(new Event('offline'));
+      });
+      await user.click(box(d, /SVGO/));
+      expect((within(d).getByRole('button', { name: 'Aplicar' }) as HTMLButtonElement).disabled).toBe(true);
+      await user.click(box(d, /SVGO/));
+      await user.click(box(d, /CSS/)); // quitar CSS: solo borra, no necesita red
+      expect((within(d).getByRole('button', { name: 'Aplicar' }) as HTMLButtonElement).disabled).toBe(false);
+      act(() => {
+        window.dispatchEvent(new Event('online'));
+      });
+    });
+
+    it('informa de los archivos que no se pudieron descargar', async () => {
+      const { d, user } = await open({ setPackages: vi.fn(async () => ({ done: 1, total: 1, failed: 1, removed: 0, unknown: [] })) });
+      await user.click(box(d, /SVGO/));
+      await user.click(within(d).getByRole('button', { name: 'Aplicar' }));
+      expect((await within(d).findByRole('alert')).textContent).toContain('1 archivo(s) no se pudieron descargar.');
+    });
+
+    it('mientras se aplica, las casillas y los botones se bloquean y hay progreso', async () => {
+      let finish!: () => void;
+      const setPackages = vi.fn(
+        (_ids: string[], on: (p: { done: number; total: number; failed: number }) => void) =>
+          new Promise<{ done: number; total: number; failed: number; removed: number; unknown: string[] }>((resolve) => {
+            on({ done: 0, total: 1, failed: 0 });
+            finish = () => resolve({ done: 1, total: 1, failed: 0, removed: 0, unknown: [] });
+          }),
+      );
+      const { d, user } = await open({ setPackages });
+      await user.click(box(d, /SVGO/));
+      await user.click(within(d).getByRole('button', { name: 'Aplicar' }));
+      expect(await within(d).findByRole('progressbar', { name: 'Progreso de los paquetes' })).toBeTruthy();
+      expect(box(d, /SVGO/).matches(':disabled')).toBe(true); // bloqueada por el fieldset
+      expect(within(d).getByRole('button', { name: 'Aplicando…' })).toBeTruthy();
+      await act(async () => finish());
+      await within(d).findByText(/Listo\./);
+      expect(box(d, /SVGO/).matches(':disabled')).toBe(false);
+    });
+
+    it('«Borrar todos mis datos» también olvida los paquetes fijados', async () => {
+      const { d, user } = await open();
+      await user.click(box(d, /SVGO/));
+      await user.click(within(d).getByRole('button', { name: 'Aplicar' }));
+      await waitFor(() => expect(stored('offline-pins')).toEqual(['prettier-css', 'svgo']));
+      await user.click(within(d).getByRole('button', { name: 'Borrar todos mis datos' }));
+      await user.click(within(d).getByRole('button', { name: '¿Seguro? Pulsa de nuevo' }));
+      await waitFor(() => expect(stored('offline-pins')).toBeNull());
+    });
+
+    it('sin paquetes (build antiguo) no muestra la sección y el botón de preparar todo sigue ahí', async () => {
+      const { api, ref } = fakePwa();
+      const user = setup({ pwaApi: api, pwaEnabled: true });
+      await waitFor(() => expect(ref.cb).toBeTruthy());
+      act(() => ref.cb!.onControlled());
+      await key(user, ',');
+      const d = dlg('Ajustes y ayuda');
+      await within(d).findByRole('button', { name: 'Preparar todo para usar sin conexión' });
+      expect(within(d).queryByText('Paquetes opcionales')).toBeNull();
+    });
+  });
+
   it('explica cuando el navegador no lo permite o aún no está activo', async () => {
     const user = setup({ pwaApi: fakePwa({ supported: () => false }).api, pwaEnabled: true });
     await key(user, ',');
@@ -836,8 +1004,32 @@ describe('navegación por URL y accesibilidad', () => {
   });
   it('los botones principales tienen nombre accesible', () => {
     setup();
-    for (const n of ['Búsqueda rápida', 'Historial y snippets', 'Ajustes y ayuda', 'Cambiar tema', 'Abrir menú'])
+    for (const n of ['Historial y snippets', 'Ajustes y ayuda', 'Cambiar tema', 'Abrir menú'])
       expect(screen.getByRole('button', { name: n })).toBeTruthy();
+    // el buscador: su nombre contiene el texto visible (WCAG 2.5.3) y sigue teniendo nombre cuando el texto se oculta en móvil
+    const search = screen.getByRole('button', { name: /^Buscar herramientas… / });
+    expect(search.textContent).toContain('Buscar herramientas…');
+    expect(search.getAttribute('aria-label')).toContain('Buscar herramientas…');
     expect(screen.getByRole('region', { name: 'Avisos' })).toBeTruthy();
+  });
+
+  it('la zona de resultado se puede enfocar con el teclado y tiene nombre (WCAG 2.1.1)', async () => {
+    setup();
+    const ws = await waitFor(() => tool(JSON_TOOL));
+    const pre = within(ws).getByRole('region', { name: 'Resultado' });
+    expect(pre.tagName).toBe('PRE');
+    expect(pre.getAttribute('tabindex')).toBe('0');
+  });
+
+  it('el menú lateral (móvil) se cierra con Escape y no hace nada si está cerrado', async () => {
+    const user = userEvent.setup();
+    setup();
+    const side = () => document.querySelector('aside.sidebar')!;
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(side().className).not.toMatch(/\bshow\b/);
+    await user.click(screen.getByRole('button', { name: 'Abrir menú' }));
+    expect(side().className).toMatch(/\bshow\b/);
+    fireEvent.keyDown(window, { key: 'Escape' });
+    await waitFor(() => expect(side().className).not.toMatch(/\bshow\b/));
   });
 });
