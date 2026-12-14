@@ -24,6 +24,8 @@ jobs:
           cache: npm
       # `npm ci` respeta el package-lock.json: mismas versiones que en local y en Cloudflare Pages.
       - run: npm ci
+      - name: Índice de herramientas al día (src/tools/index.generated.ts)
+        run: npm run gen:index -- --check
       - name: Formato (Prettier)
         run: npm run format:check
       - name: Tipos
@@ -32,3 +34,37 @@ jobs:
         run: npm test
       - name: Build de producción
         run: npm run build
+
+  # Pruebas en navegador real (Playwright) contra el build servido con las cabeceras de public/_headers.
+  # Chromium bloquea la integración. Firefox y WebKit informan pero NO bloquean hasta que se confirme que pasan en ellos
+  # (los Workers de módulo, import() dentro del Worker y el service worker se comportan distinto entre motores);
+  # cuando estén en verde, quitar `continue-on-error`.
+  e2e:
+    name: e2e (${{ matrix.browser }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    continue-on-error: ${{ matrix.browser != 'chromium' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps ${{ matrix.browser }}
+      - name: Build de producción
+        run: npm run build
+      - name: Pruebas e2e (${{ matrix.browser }})
+        run: npx playwright test --project=${{ matrix.browser }}
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: playwright-${{ matrix.browser }}
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7
