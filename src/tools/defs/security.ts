@@ -2,6 +2,7 @@ import type { ToolDef } from '../types';
 import { fromBase64, fromUtf8, toBase64, toHex, utf8, toBase64Url } from '../lib/bytes';
 import { md5 } from '../lib/md5';
 import type { SshKey } from '../lib/ssh'; // el análisis se carga bajo demanda (ver run)
+import type { X509Cert } from '../lib/x509'; // idem
 
 // ───────────── ssh-key ─────────────
 function sshReport(k: SshKey, n: number): string {
@@ -16,6 +17,53 @@ function sshReport(k: SshKey, n: number): string {
     row('Huella MD5', k.md5 + '  (antigua; solo para comparar con sistemas viejos)'),
     ...k.details.map((d) => `  · ${d}`),
     ...k.warnings.map((w) => `  ⚠ ${w}`),
+  ].join('\n');
+}
+
+// ───────────── x509 ─────────────
+function certReport(c: X509Cert, n: number, v: { text: string }, fmtDate: (d: Date) => string): string {
+  const row = (label: string, val: string) => `  ${(label + ':').padEnd(21)}${val}`;
+  const list = (label: string, items: string[]) => (items.length ? [`  ${label}:`, ...items.map((x) => `    · ${x}`)] : []);
+  return [
+    n ? `Certificado ${n}` : 'Certificado',
+    row('Sujeto', c.subject.text || '(vacío)'),
+    row('Emisor', c.issuer.text || '(vacío)') + (c.selfSigned ? '  (autofirmado)' : ''),
+    row('Serie', c.serialHex),
+    row('Versión', `v${c.version}`),
+    row('Válido desde', fmtDate(c.notBefore)),
+    row('Válido hasta', fmtDate(c.notAfter)),
+    row('Estado', v.text),
+    row('Clave pública', `${c.keyAlgorithm}${c.keyBits ? ` · ${c.keyBits} bits` : ''}`),
+    ...c.keyDetails.map((d) => `  ${''.padEnd(21)}${d}`),
+    row('Firma', c.sigAlgorithm),
+    row(
+      'Tipo',
+      c.isCa === null
+        ? 'sin basicConstraints'
+        : c.isCa
+          ? `CA${c.pathLen !== null ? ` (profundidad máx. ${c.pathLen})` : ''}`
+          : 'entidad final (no es CA)',
+    ),
+    ...(c.keyUsage.length ? [row('Uso de la clave', c.keyUsage.join(', '))] : []),
+    ...(c.extKeyUsage.length ? [row('Uso ampliado', c.extKeyUsage.join(', '))] : []),
+    ...list(
+      `Nombres alternativos (${c.san.length})`,
+      c.san.map((s) => `${s.type}: ${s.value}`),
+    ),
+    ...(c.subjectKeyId ? [row('SKI', c.subjectKeyId)] : []),
+    ...(c.authorityKeyId ? [row('AKI', c.authorityKeyId)] : []),
+    ...list('Distribución de CRL', c.crlUrls),
+    ...list('OCSP', c.ocspUrls),
+    ...list('Emisor (AIA)', c.caIssuersUrls),
+    ...list('Políticas', c.policies),
+    ...(c.mustStaple ? [row('OCSP must-staple', 'sí')] : []),
+    ...(c.sctCount ? [row('Transparencia (CT)', `${c.sctCount} SCT incrustados`)] : []),
+    row('Extensiones', c.extensions.length ? c.extensions.map((e) => e.name + (e.critical ? ' (crítica)' : '')).join(', ') : 'ninguna'),
+    row('Huella SHA-256', c.sha256),
+    row('Huella SHA-1', c.sha1 + '  (antigua; solo para comparar)'),
+    row('Pin SPKI (SHA-256)', c.spkiSha256Base64),
+    row('Tamaño DER', `${c.derBytes} bytes`),
+    ...c.warnings.map((w) => `  ⚠ ${w}`),
   ].join('\n');
 }
 
@@ -331,6 +379,62 @@ const tools1: ToolDef[] = [
       const { inspectSshKeys } = await import('../lib/ssh');
       const keys = await inspectSshKeys(input);
       return keys.map((k, i) => sshReport(k, keys.length > 1 ? i + 1 : 0)).join('\n\n');
+    },
+  },
+  {
+    id: 'x509',
+    name: 'Certificate Inspector (X.509)',
+    desc: 'Analiza certificados públicos en PEM: sujeto, emisor, validez, SAN, uso de la clave, huellas, cadena y avisos.',
+    category: 'Seguridad',
+    icon: '🔏',
+    sample:
+      '-----BEGIN CERTIFICATE-----\n' +
+      'MIIC5jCCAoygAwIBAgIUQbIdUJjwvbVqcAJMaDp1hCM5WEEwCgYIKoZIzj0EAwIw\n' +
+      'SDELMAkGA1UEBhMCRVMxFjAUBgNVBAoMDURldlRvb2xzIERlbW8xITAfBgNVBAMM\n' +
+      'GERldlRvb2xzIERlbW8gSXNzdWluZyBDQTAeFw0yNjEyMDEwMDAwMDBaFw0yODAx\n' +
+      'MDMwMDAwMDBaMD8xCzAJBgNVBAYTAkVTMRUwEwYDVQQKDAxFamVtcGxvIFMuTC4x\n' +
+      'GTAXBgNVBAMMEHd3dy5lamVtcGxvLnRlc3QwWTATBgcqhkjOPQIBBggqhkjOPQMB\n' +
+      'BwNCAASHaX4B24Ex2RsLAiF7Oi3wA9yLJ8otDOgeumCb+bIQI8fQGTqgypSgIHN5\n' +
+      'DkfqWU+khGRzHekOjFMyFBRYYIdLo4IBWzCCAVcwDAYDVR0TAQH/BAIwADAvBgNV\n' +
+      'HREEKDAmghB3d3cuZWplbXBsby50ZXN0ggxlamVtcGxvLnRlc3SHBMAAAgowDgYD\n' +
+      'VR0PAQH/BAQDAgeAMB0GA1UdJQQWMBQGCCsGAQUFBwMBBggrBgEFBQcDAjAdBgNV\n' +
+      'HQ4EFgQUWcgVYQmSiZa09jIFwEzn0phrfGkwHwYDVR0jBBgwFoAUBdjFOV0FkdVb\n' +
+      'M5HE5mPh0xaiYM8wXwYIKwYBBQUHAQEEUzBRMCEGCCsGAQUFBzABhhVodHRwOi8v\n' +
+      'b2NzcC5kZW1vLnRlc3QwLAYIKwYBBQUHMAKGIGh0dHA6Ly9wa2kuZGVtby50ZXN0\n' +
+      'L2lzc3VpbmcuY3J0MDEGA1UdHwQqMCgwJqAkoCKGIGh0dHA6Ly9wa2kuZGVtby50\n' +
+      'ZXN0L2lzc3VpbmcuY3JsMBMGA1UdIAQMMAowCAYGZ4EMAQICMAoGCCqGSM49BAMC\n' +
+      'A0gAMEUCICv1bi2o21CpGnHOT8HA1G3pwTr+r7eIagver2myK1ArAiEAvgupy5dE\n' +
+      'y/MX01uiX/VSxrUbrKJyWy12CO281QXF4ww=\n' +
+      '-----END CERTIFICATE-----\n' +
+      '-----BEGIN CERTIFICATE-----\n' +
+      'MIICYjCCAgigAwIBAgIUeUIUtjriv1pyJiz5DSHsi5wehY0wCgYIKoZIzj0EAwIw\n' +
+      'RTELMAkGA1UEBhMCRVMxFjAUBgNVBAoMDURldlRvb2xzIERlbW8xHjAcBgNVBAMM\n' +
+      'FURldlRvb2xzIERlbW8gUm9vdCBDQTAeFw0yNjEyMDEwMDAwMDBaFw0zNjExMjgw\n' +
+      'MDAwMDBaMEgxCzAJBgNVBAYTAkVTMRYwFAYDVQQKDA1EZXZUb29scyBEZW1vMSEw\n' +
+      'HwYDVQQDDBhEZXZUb29scyBEZW1vIElzc3VpbmcgQ0EwWTATBgcqhkjOPQIBBggq\n' +
+      'hkjOPQMBBwNCAARUzYpnPyTDO5oCAhGmCeJzIhPv5P2VYy8PNRN9DIv7Z+2/Z60q\n' +
+      'YNIgIi40ZXPK5cl6pOgiH3/4E3nGEUx/HZKmo4HSMIHPMBIGA1UdEwEB/wQIMAYB\n' +
+      'Af8CAQAwDgYDVR0PAQH/BAQDAgEGMB0GA1UdDgQWBBQF2MU5XQWR1VszkcTmY+HT\n' +
+      'FqJgzzAfBgNVHSMEGDAWgBTC4t6Ru1RGV7iFLgePIH4cFOm1uDA5BggrBgEFBQcB\n' +
+      'AQQtMCswKQYIKwYBBQUHMAKGHWh0dHA6Ly9wa2kuZGVtby50ZXN0L3Jvb3QuY3J0\n' +
+      'MC4GA1UdHwQnMCUwI6AhoB+GHWh0dHA6Ly9wa2kuZGVtby50ZXN0L3Jvb3QuY3Js\n' +
+      'MAoGCCqGSM49BAMCA0gAMEUCIEretgsgfTdPKX3QCtcuLoZjee+YeI6PJ8I/KfnE\n' +
+      '+QurAiEA0B/yjq14X3h/M+zwRLeSzMWWrrJcBHumC0CPEhmBkXE=\n' +
+      '-----END CERTIFICATE-----',
+    inputLabel: 'Certificado(s) en PEM (uno o una cadena completa)',
+    hint: 'Solo certificados PÚBLICOS (-----BEGIN CERTIFICATE-----). Si pegas una clave privada, la herramienta la rechaza sin procesarla. Las huellas coinciden con «openssl x509 -fingerprint». No verifica firmas ni la confianza de la cadena.',
+    async run(input) {
+      const { inspectCertificates, chainNotes, validity, fmtDate } = await import('../lib/x509');
+      const certs = await inspectCertificates(input);
+      const now = new Date();
+      const body = certs.map((c, i) => certReport(c, certs.length > 1 ? i + 1 : 0, validity(c, now), fmtDate)).join('\n\n');
+      const notes = certs.length > 1 ? chainNotes(certs) : [];
+      return (
+        body +
+        (certs.length > 1
+          ? `\n\nCadena: ${notes.length ? '' : 'los nombres encadenan correctamente (no se han verificado las firmas).'}${notes.map((x) => `\n  ⚠ ${x}`).join('')}`
+          : '')
+      );
     },
   },
 ];

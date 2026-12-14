@@ -1,5 +1,7 @@
 import { CATEGORY_ORDER, type ToolDef } from './types';
 
+// VERSIÓN ANSIOSA (todas las definiciones cargadas): solo para pruebas y para el generador del índice (scripts/gen-index.mjs).
+// La aplicación usa ./catalog (índice ligero + carga bajo demanda); no importes este archivo desde src/ fuera de las pruebas.
 // Cada archivo de ./defs exporta (por defecto) una herramienta o un array de ellas.
 // Para añadir una herramienta basta con crear o editar un archivo en esa carpeta.
 const modules = import.meta.glob('./defs/*.ts', { eager: true, import: 'default' }) as Record<string, ToolDef | ToolDef[]>;
@@ -17,5 +19,4 @@ export const toolById = new Map(tools.map((t) => [t.id, t]));
 
 export const categories: string[] = ['Todas', ...CATEGORY_ORDER.filter((c) => tools.some((t) => t.category === c))];
 
-/** ¿La herramienta maneja secretos? (contraseñas, JWT, claves, cadenas de conexión, cabeceras con cookies…) */
-export const isSensitive = (t: ToolDef) => t.sensitive ?? t.category === 'Seguridad';
+export { isSensitive } from './catalog';

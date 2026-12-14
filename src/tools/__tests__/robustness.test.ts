@@ -26,7 +26,7 @@ describe('friendlyError', () => {
     expect(friendlyError(new Error('too much recursion'))).toContain('anidado');
   });
   it('explica los fallos de descarga de trozos diferidos', () => {
-    expect(friendlyError(new TypeError('Failed to fetch dynamically imported module: /assets/x.js'))).toMatch(/Recarga la página/);
+    expect(friendlyError(new TypeError('Failed to fetch dynamically imported module: /assets/x.js'))).toMatch(/recarga la página/i);
   });
   it('deja pasar el resto de mensajes y valores que no son Error', () => {
     expect(friendlyError(new Error('JSON no válido'))).toBe('JSON no válido');

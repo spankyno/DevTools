@@ -14,6 +14,9 @@ export type OptionDef = {
   max?: number;
 };
 
+/** Contexto de una ejecución: permite cancelarla (botón «Cancelar») en las herramientas que corren en un Worker. */
+export type RunCtx = { signal?: AbortSignal };
+
 export type ToolDef = {
   id: string;
   name: string;
@@ -47,8 +50,23 @@ export type ToolDef = {
   /** Necesita APIs del navegador (DOM, red): se excluye de las pruebas en Node. */
   browserOnly?: boolean;
   fileInput?: { label: string; accept?: string };
-  run: (input: string, extra: string, opts: Opts) => string | FileResult | Promise<string | FileResult>;
+  /** Corre en un Worker con tiempo máximo: la interfaz ofrece «Cancelar» mientras se ejecuta. */
+  cancelable?: boolean;
+  run: (input: string, extra: string, opts: Opts, ctx?: RunCtx) => string | FileResult | Promise<string | FileResult>;
   runFile?: (file: File, opts: Opts) => Promise<string | FileResult>;
+};
+
+/** Campos con los que se lista y se busca una herramienta (los cumplen tanto `ToolMeta` como `ToolDef`). */
+export type ToolListing = Pick<ToolDef, 'id' | 'name' | 'desc' | 'category' | 'icon'>;
+
+/**
+ * Lo mínimo que la interfaz necesita para LISTAR una herramienta (buscador, tarjetas, paleta, barra lateral).
+ * Vive en el trozo de entrada y se genera con `npm run gen:index`; la definición completa (`ToolDef`: muestra, opciones, `run`…)
+ * se carga bajo demanda con `loadTool` al abrir la herramienta.
+ */
+export type ToolMeta = Pick<ToolDef, 'id' | 'name' | 'desc' | 'category' | 'icon' | 'order' | 'sensitive'> & {
+  /** Archivo de `src/tools/defs/` (sin extensión) que contiene la definición. */
+  file: string;
 };
 
 export const CATEGORY_ORDER = [

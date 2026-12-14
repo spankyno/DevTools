@@ -4,6 +4,7 @@ import { randomInt } from '../lib/bytes';
 import { decodeEntities, encodeEntities, escapeHtml } from '../lib/entities';
 import { page } from '../lib/preview';
 import { parseUnifiedDiff } from '../lib/udiff';
+import { callEngine } from '../lib/engineclient';
 
 // ───────────── text ─────────────
 const tools0: ToolDef[] = [
@@ -17,22 +18,11 @@ const tools0: ToolDef[] = [
     secondLabel: 'Texto donde buscar',
     secondSample: 'Escribe a ana@correo.es o a luis@ejemplo.com para más info.',
     options: [{ id: 'flags', label: 'Flags', type: 'text', default: 'g' }],
-    hint: 'Una expresión con retroceso excesivo puede bloquear la pestaña. Evita patrones como (a+)+.',
-    run(input, extra, o) {
+    hint: 'Se ejecuta en segundo plano con un máximo de 10 s: una expresión con retroceso catastrófico (como (a+)+$) se cancela sin bloquear la página. Se detallan hasta 5000 coincidencias.',
+    cancelable: true,
+    async run(input, extra, o, ctx) {
       if (!input) throw new Error('Escribe una expresión regular en el primer campo.');
-      const flags = String(o.flags).includes('g') ? String(o.flags) : String(o.flags) + 'g';
-      const ms = [...extra.matchAll(new RegExp(input, flags))];
-      if (!ms.length) return 'Sin coincidencias.';
-      return (
-        `${ms.length} coincidencia(s)\n\n` +
-        ms
-          .map((m, i) => {
-            const groups = m.slice(1).map((g, k) => `    grupo ${k + 1}: ${g ?? '(sin captura)'}`);
-            const named = m.groups ? Object.entries(m.groups).map(([k, v]) => `    «${k}»: ${v ?? '(sin captura)'}`) : [];
-            return [`#${i + 1}  «${m[0]}»  @ ${m.index}`, ...groups, ...named].join('\n');
-          })
-          .join('\n')
-      );
+      return callEngine<string>('regex', { pattern: input, flags: String(o.flags), text: extra }, ctx);
     },
   },
   {
@@ -884,7 +874,6 @@ const tools2: ToolDef[] = [
 // ───────────── diff-tools ─────────────
 const CSS =
   '<style>body{margin:0;font:12px/1.5 ui-monospace,Menlo,monospace;color:#1d2332}.r{white-space:pre-wrap;padding:0 8px;min-height:1.5em}.a{background:#e6ffec}.d{background:#ffebe9}.h{background:#ddf4ff;color:#0550ae}.f{background:#f0f1f5;font-weight:600;padding:4px 8px;border-top:1px solid #d0d4de}.n{display:inline-block;width:34px;color:#8a90a2;text-align:right;margin-right:8px;user-select:none}ins{background:#abf2bc;text-decoration:none}del{background:#ffc1bb}.m{color:#8a90a2}</style>';
-const norm = (s: string) => (s === '' || s.endsWith('\n') ? s : s + '\n');
 
 function previewText(mode: string, out: string): string {
   if (out.startsWith('✓')) return page(`<p style="padding:12px">${escapeHtml(out)}</p>`);
@@ -949,31 +938,9 @@ const tools3: ToolDef[] = [
     ],
     tip: 'En palabras y caracteres lo borrado se marca [-así-] y lo añadido {+así+}.',
     preview: (out, _i, _e, o) => previewText(String(o.mode), out),
-    async run(input, extra, o) {
-      const D = await import('diff');
-      const a = input.replace(/\r\n/g, '\n'),
-        b = extra.replace(/\r\n/g, '\n');
-      const same = '✓ Sin diferencias.';
-      if (o.mode === 'patch') {
-        const ctx = Math.min(20, Math.max(0, Math.floor(Number(o.context)) || 0));
-        const p = D.createTwoFilesPatch('a/texto', 'b/texto', norm(a), norm(b), '', '', { context: ctx, ignoreWhitespace: Boolean(o.ws) });
-        return p.includes('@@') ? p.replace(/^=+\n/, '') : same;
-      }
-      if (o.mode === 'words' || o.mode === 'chars') {
-        const parts = o.mode === 'words' ? (o.ws ? D.diffWords(a, b) : D.diffWordsWithSpace(a, b)) : D.diffChars(a, b);
-        if (parts.every((p) => !p.added && !p.removed)) return same;
-        return parts.map((p) => (p.added ? `{+${p.value}+}` : p.removed ? `[-${p.value}-]` : p.value)).join('');
-      }
-      const parts = D.diffLines(norm(a), norm(b), { ignoreWhitespace: Boolean(o.ws) });
-      if (parts.every((p) => !p.added && !p.removed)) return same;
-      return parts
-        .flatMap((p) =>
-          p.value
-            .replace(/\n$/, '')
-            .split('\n')
-            .map((l) => (p.added ? '+ ' : p.removed ? '- ' : '  ') + l),
-        )
-        .join('\n');
+    cancelable: true,
+    async run(input, extra, o, ctx) {
+      return callEngine<string>('diff', { a: input, b: extra, mode: String(o.mode), ws: Boolean(o.ws), context: Number(o.context) }, ctx);
     },
   },
   {

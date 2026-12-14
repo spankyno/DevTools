@@ -4,6 +4,7 @@ import { parseColor, toHex } from '../lib/color';
 import { escapeHtml } from '../lib/entities';
 import { page } from '../lib/preview';
 import { checkHtml } from '../lib/htmlcheck';
+import { callEngine } from '../lib/engineclient';
 
 // ───────────── webcode ─────────────
 const VOID = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'source', 'track', 'wbr']);
@@ -397,33 +398,6 @@ const tools1: ToolDef[] = [
 
 // ───────────── code-pro ─────────────
 /* eslint-disable @typescript-eslint/no-explicit-any */
-const bytesText = (n: number) => `${n} bytes`;
-const stats = (a: number, b: number) =>
-  `${bytesText(a)} → ${bytesText(b)} (${b <= a ? '−' : '+'}${Math.abs(Math.round((1 - b / a) * 100))} %)`;
-
-async function prettierPlugins(lang: string): Promise<{ parser: string; plugins: any[] }> {
-  const babel = () => import('prettier/plugins/babel'),
-    estree = () => import('prettier/plugins/estree'),
-    postcss = () => import('prettier/plugins/postcss');
-  switch (lang) {
-    case 'typescript':
-      return { parser: 'typescript', plugins: [await import('prettier/plugins/typescript'), await estree()] };
-    case 'json':
-      return { parser: 'json', plugins: [await babel(), await estree()] };
-    case 'css':
-    case 'scss':
-    case 'less':
-      return { parser: lang, plugins: [await postcss()] };
-    case 'html':
-      return { parser: 'html', plugins: [await import('prettier/plugins/html'), await babel(), await estree(), await postcss()] };
-    case 'markdown':
-      return { parser: 'markdown', plugins: [await import('prettier/plugins/markdown'), await babel(), await estree()] };
-    case 'yaml':
-      return { parser: 'yaml', plugins: [await import('prettier/plugins/yaml')] };
-    default:
-      return { parser: 'babel', plugins: [await babel(), await estree()] };
-  }
-}
 
 const CONSOLE_JS = `(function(){var out=document.getElementById('out');function fmt(v){if(typeof v==='string')return v;if(v instanceof Error)return v.stack||v.message;try{return JSON.stringify(v,null,2)}catch(e){return String(v)}}
 function log(l,a){var d=document.createElement('div');d.className=l;d.textContent=a.map(fmt).join(' ');out.appendChild(d)}
@@ -484,34 +458,23 @@ const tools2: ToolDef[] = [
         ],
       },
     ],
-    hint: 'La primera vez se descarga Prettier (y el plugin del lenguaje elegido; TypeScript pesa varios MB). El código no se ejecuta ni se envía a ningún sitio.',
-    async run(input, _e, o) {
+    hint: 'La primera vez se descarga Prettier (y el plugin del lenguaje elegido; TypeScript pesa varios MB). El código no se ejecuta ni se envía a ningún sitio. Se procesa en segundo plano: si tarda más de 10 s se cancela sin bloquear la página.',
+    cancelable: true,
+    async run(input, _e, o, ctx) {
       if (!input.trim()) throw new Error('Introduce código.');
-      const prettier = await import('prettier/standalone');
-      const { parser, plugins } = await prettierPlugins(String(o.lang));
-      try {
-        return (
-          (
-            await prettier.format(input, {
-              parser,
-              plugins,
-              tabWidth: o.tab === 'tab' ? 2 : Number(o.tab),
-              useTabs: o.tab === 'tab',
-              printWidth: Math.max(20, Number(o.width) || 80),
-              semi: Boolean(o.semi),
-              singleQuote: Boolean(o.single),
-              trailingComma: o.comma as 'all',
-            })
-          ).trimEnd() + '\n'
-        );
-      } catch (e: any) {
-        const loc = e.loc?.start;
-        throw new Error(
-          `${loc ? `Línea ${loc.line}, columna ${loc.column}: ` : ''}${String(e.message)
-            .split('\n')[0]
-            .replace(/\s*\(\d+:\d+\)$/, '')}`,
-        );
-      }
+      return callEngine<string>(
+        'prettier',
+        {
+          input,
+          lang: String(o.lang),
+          tab: o.tab === 'tab' ? 'tab' : Number(o.tab),
+          width: Number(o.width),
+          semi: Boolean(o.semi),
+          single: Boolean(o.single),
+          comma: String(o.comma),
+        },
+        ctx,
+      );
     },
   },
   {
@@ -539,24 +502,14 @@ const tools2: ToolDef[] = [
       },
     ],
     hint: 'La primera vez se descarga Terser. «Acortar nombres globales» puede romper código que otras partes de la página llaman por su nombre.',
-    async run(input, _e, o) {
+    cancelable: true,
+    async run(input, _e, o, ctx) {
       if (!input.trim()) throw new Error('Introduce código JavaScript.');
-      const { minify } = await import('terser');
-      try {
-        const isModule = /^\s*(import|export)\s/m.test(input);
-        const r = await minify(input, {
-          compress: Boolean(o.compress),
-          mangle: Boolean(o.mangle),
-          toplevel: Boolean(o.toplevel),
-          module: isModule,
-          format: { comments: o.comments === 'all' ? 'all' : o.comments === 'some' ? 'some' : false },
-        });
-        if (r.code === undefined) throw new Error('Terser no devolvió código.');
-        return `${r.code}\n/* ${stats(input.length, r.code.length)} */`;
-      } catch (e: any) {
-        if (e && e.line) throw new Error(`Línea ${e.line}, columna ${e.col}: ${e.message}`);
-        throw e;
-      }
+      return callEngine<string>(
+        'terser',
+        { input, compress: Boolean(o.compress), mangle: Boolean(o.mangle), toplevel: Boolean(o.toplevel), comments: String(o.comments) },
+        ctx,
+      );
     },
   },
   {
@@ -645,24 +598,22 @@ const tools2: ToolDef[] = [
         `<div style="height:100vh;display:flex;align-items:center;justify-content:center;background:#fafafa">${out.replace(/^<svg /, '<svg style="max-width:80%;max-height:80%" ')}</div>`,
       ),
     hint: 'La primera vez se descarga SVGO. El SVG se procesa en tu navegador; los scripts de un SVG ajeno no se ejecutan en la vista previa (aislada).',
-    async run(input, _e, o) {
+    cancelable: true,
+    async run(input, _e, o, ctx) {
       if (!/<svg[\s>]/i.test(input)) throw new Error('La entrada debe contener un elemento <svg>.');
-      const { optimize } = await import('svgo/browser');
-      const plugins: any[] = [{ name: 'preset-default', ...(o.keepIds ? { params: { overrides: { cleanupIds: false } } } : {}) }];
-      if (o.scripts) plugins.push('removeScripts');
-      if (o.dims) plugins.push('removeDimensions');
-      try {
-        const out = optimize(input, {
+      return callEngine<string>(
+        'svgo',
+        {
+          input,
+          keepIds: Boolean(o.keepIds),
+          scripts: Boolean(o.scripts),
+          dims: Boolean(o.dims),
           multipass: Boolean(o.multipass),
-          floatPrecision: Math.min(8, Math.max(0, Math.floor(Number(o.precision)) || 0)),
-          plugins,
-          js2svg: { pretty: Boolean(o.pretty), indent: 2 },
-        }).data;
-        return `${out}\n<!-- ${stats(input.length, out.length)} -->`;
-      } catch (e: any) {
-        if (e?.name === 'SvgoParserError') throw new Error(`Línea ${e.line}, columna ${e.column}: ${e.reason ?? e.message}`);
-        throw e;
-      }
+          precision: Number(o.precision),
+          pretty: Boolean(o.pretty),
+        },
+        ctx,
+      );
     },
   },
 ];
