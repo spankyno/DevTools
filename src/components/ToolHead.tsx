@@ -1,5 +1,6 @@
 import { Lock, Star } from 'lucide-react';
 import type { ToolListing } from '../tools/types';
+import { tr } from '../i18n/core';
 
 type Props = { tool: ToolListing; sensitive: boolean; favorite: boolean; onToggleFavorite: () => void };
 
@@ -9,10 +10,10 @@ export default function ToolHead({ tool, sensitive, favorite, onToggleFavorite }
     <div className="workspace-head">
       <div>
         <div className="tool-kicker">
-          {tool.category.toUpperCase()} <span>•</span> UTILIDAD
+          {tr(tool.category).toUpperCase()} <span>•</span> {tr('UTILIDAD')}
           {sensitive && (
-            <span className="private-pill" title="Esta herramienta maneja secretos: nunca se guarda en el historial ni en snippets.">
-              <Lock size={11} /> Privada
+            <span className="private-pill" title={tr('Esta herramienta maneja secretos: nunca se guarda en el historial ni en snippets.')}>
+              <Lock size={11} /> {tr('Privada')}
             </span>
           )}
         </div>
@@ -22,7 +23,7 @@ export default function ToolHead({ tool, sensitive, favorite, onToggleFavorite }
       <button
         className={'favorite ' + (favorite ? 'selected' : '')}
         onClick={onToggleFavorite}
-        aria-label={favorite ? 'Quitar de favoritos' : 'Añadir a favoritos'}
+        aria-label={favorite ? tr('Quitar de favoritos') : tr('Añadir a favoritos')}
         aria-pressed={favorite}
       >
         <Star size={17} fill={favorite ? 'currentColor' : 'none'} />

@@ -4,6 +4,7 @@ import { filterEntries, groupByDay, summarize, type HistoryEntry } from '../lib/
 import { norm } from '../lib/search';
 import type { Snippet } from '../lib/snippets';
 import Modal from './Modal';
+import { locale, tr } from '../i18n/core';
 
 export type LibraryTab = 'history' | 'snippets';
 type Props = {
@@ -26,7 +27,7 @@ type Props = {
   onExportSnippets: () => void;
   onImportSnippets: (file: File) => Promise<string>;
 };
-const time = (t: number) => new Intl.DateTimeFormat('es-ES', { hour: '2-digit', minute: '2-digit' }).format(new Date(t));
+const time = (t: number) => new Intl.DateTimeFormat(locale(), { hour: '2-digit', minute: '2-digit' }).format(new Date(t));
 
 export default function LibraryPanel(p: Props) {
   const [q, setQ] = useState('');
@@ -76,8 +77,8 @@ export default function LibraryPanel(p: Props) {
   };
 
   return (
-    <Modal open={p.open} onClose={p.onClose} title="Historial y snippets" wide className="library">
-      <div className="tabs" role="tablist" aria-label="Biblioteca" onKeyDown={onTabKey}>
+    <Modal open={p.open} onClose={p.onClose} title={tr('Historial y snippets')} wide className="library">
+      <div className="tabs" role="tablist" aria-label={tr('Biblioteca')} onKeyDown={onTabKey}>
         <button
           role="tab"
           id="tab-history"
@@ -87,7 +88,8 @@ export default function LibraryPanel(p: Props) {
           className={p.tab === 'history' ? 'tab active' : 'tab'}
           onClick={() => p.onTab('history')}
         >
-          Historial ({p.history.length})
+          {tr('Historial (')}
+          {p.history.length})
         </button>
         <button
           role="tab"
@@ -103,26 +105,33 @@ export default function LibraryPanel(p: Props) {
       </div>
       <div className="lib-search">
         <Search size={15} />
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Filtrar…" aria-label="Filtrar" spellCheck={false} />
+        <input
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          placeholder={tr('Filtrar…')}
+          aria-label={tr('Filtrar')}
+          spellCheck={false}
+        />
       </div>
 
       {p.tab === 'history' ? (
         <div role="tabpanel" id="panel-history" aria-labelledby="tab-history" className="lib-panel">
           <label className="switch-row">
             <input type="checkbox" checked={p.recordHistory} onChange={(e) => p.onToggleRecord(e.target.checked)} />{' '}
-            <span>Guardar el historial en este navegador</span>
+            <span>{tr('Guardar el historial en este navegador')}</span>
           </label>
           <p className="lib-note">
-            Solo se guardan las entradas y opciones (no los resultados). Nunca se guardan las herramientas de seguridad ni contenido que
-            parezca contener credenciales.
+            {tr(
+              'Solo se guardan las entradas y opciones (no los resultados). Nunca se guardan las herramientas de seguridad ni contenido que parezca contener credenciales.',
+            )}
           </p>
           {groups.length === 0 && (
             <p className="lib-empty" role="status">
               {p.history.length
-                ? 'Ninguna entrada coincide con el filtro.'
+                ? tr('Ninguna entrada coincide con el filtro.')
                 : p.recordHistory
-                  ? 'Todavía no hay nada: el historial se llena al ejecutar herramientas.'
-                  : 'El historial está desactivado.'}
+                  ? tr('Todavía no hay nada: el historial se llena al ejecutar herramientas.')
+                  : tr('El historial está desactivado.')}
             </p>
           )}
           {groups.map((g) => (
@@ -134,7 +143,7 @@ export default function LibraryPanel(p: Props) {
                     <button
                       className="lib-main"
                       onClick={() => p.onOpenHistory(e)}
-                      aria-label={`Abrir ${p.nameOf(e.toolId)}: ${summarize(e)}`}
+                      aria-label={tr('Abrir {0}: {1}', p.nameOf(e.toolId), summarize(e))}
                     >
                       <b>{p.nameOf(e.toolId)}</b>
                       <span>{summarize(e)}</span>
@@ -143,7 +152,7 @@ export default function LibraryPanel(p: Props) {
                     <button
                       className="icon-btn"
                       onClick={() => p.onDeleteHistory(e.id)}
-                      aria-label={`Eliminar del historial: ${summarize(e, 30)}`}
+                      aria-label={tr('Eliminar del historial: {0}', summarize(e, 30))}
                     >
                       <Trash2 size={15} />
                     </button>
@@ -158,19 +167,20 @@ export default function LibraryPanel(p: Props) {
               disabled={!p.history.length}
               onClick={() => ask('history', p.onClearHistory)}
             >
-              <Trash2 size={14} /> {confirm === 'history' ? '¿Seguro? Pulsa de nuevo' : 'Borrar historial'}
+              <Trash2 size={14} /> {confirm === 'history' ? tr('¿Seguro? Pulsa de nuevo') : tr('Borrar historial')}
             </button>
           </div>
         </div>
       ) : (
         <div role="tabpanel" id="panel-snippets" aria-labelledby="tab-snippets" className="lib-panel">
           <p className="lib-note">
-            Guarda entradas que uses a menudo con el botón «Guardar snippet» de cada herramienta. Se almacenan solo en este navegador; usa
-            Exportar para hacer una copia o llevarlos a otro equipo.
+            {tr(
+              'Guarda entradas que uses a menudo con el botón «Guardar snippet» de cada herramienta. Se almacenan solo en este navegador; usa Exportar para hacer una copia o llevarlos a otro equipo.',
+            )}
           </p>
           {snippets.length === 0 && (
             <p className="lib-empty" role="status">
-              {p.snippets.length ? 'Ningún snippet coincide con el filtro.' : 'Aún no has guardado ningún snippet.'}
+              {p.snippets.length ? tr('Ningún snippet coincide con el filtro.') : tr('Aún no has guardado ningún snippet.')}
             </p>
           )}
           <ul className="lib-list">
@@ -182,7 +192,7 @@ export default function LibraryPanel(p: Props) {
                     autoFocus
                     value={draft}
                     maxLength={80}
-                    aria-label="Nuevo nombre"
+                    aria-label={tr('Nuevo nombre')}
                     onChange={(e) => setDraft(e.target.value)}
                     onKeyDown={(e) => {
                       if (e.key === 'Enter') commitRename(s.id);
@@ -194,7 +204,7 @@ export default function LibraryPanel(p: Props) {
                     onBlur={() => commitRename(s.id)}
                   />
                 ) : (
-                  <button className="lib-main" onClick={() => p.onOpenSnippet(s)} aria-label={`Abrir snippet ${s.name}`}>
+                  <button className="lib-main" onClick={() => p.onOpenSnippet(s)} aria-label={tr('Abrir snippet {0}', s.name)}>
                     <b>{s.name}</b>
                     <span>
                       {p.nameOf(s.toolId)} · {summarize(s, 50)}
@@ -211,7 +221,7 @@ export default function LibraryPanel(p: Props) {
                 >
                   <Pencil size={15} />
                 </button>
-                <button className="icon-btn" onClick={() => p.onDeleteSnippet(s.id)} aria-label={`Eliminar ${s.name}`}>
+                <button className="icon-btn" onClick={() => p.onDeleteSnippet(s.id)} aria-label={tr('Eliminar {0}', s.name)}>
                   <Trash2 size={15} />
                 </button>
               </li>
@@ -224,25 +234,25 @@ export default function LibraryPanel(p: Props) {
           )}
           <div className="lib-foot">
             <button className="subtle" disabled={!p.snippets.length} onClick={p.onExportSnippets}>
-              <Download size={14} /> Exportar
+              <Download size={14} /> {tr('Exportar')}
             </button>
             <input
               ref={fileRef}
               type="file"
               accept="application/json,.json"
               hidden
-              aria-label="Importar snippets"
+              aria-label={tr('Importar snippets')}
               onChange={(e) => doImport(e.target.files?.[0])}
             />
             <button className="subtle" onClick={() => fileRef.current?.click()}>
-              <Upload size={14} /> Importar
+              <Upload size={14} /> {tr('Importar')}
             </button>
             <button
               className={'subtle' + (confirm === 'snippets' ? ' danger' : '')}
               disabled={!p.snippets.length}
               onClick={() => ask('snippets', p.onClearSnippets)}
             >
-              <Trash2 size={14} /> {confirm === 'snippets' ? '¿Seguro? Pulsa de nuevo' : 'Borrar todos'}
+              <Trash2 size={14} /> {confirm === 'snippets' ? tr('¿Seguro? Pulsa de nuevo') : tr('Borrar todos')}
             </button>
           </div>
         </div>

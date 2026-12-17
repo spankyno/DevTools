@@ -10,6 +10,7 @@ import ToolHead from './ToolHead';
 import JsonTree from './JsonTree';
 import SandboxFrame from './SandboxFrame';
 import MenuButton from './Menu';
+import { tr } from '../i18n/core';
 
 export type Initial = { input: string; extra: string; opts?: Opts };
 export type SaveReason = 'ok' | 'sensitive-tool' | 'secret' | 'empty-name' | 'too-big' | 'limit';
@@ -26,11 +27,11 @@ type Props = {
 
 const defaultsOf = (t: ToolDef): Opts => Object.fromEntries((t.options ?? []).map((o) => [o.id, o.default]));
 const SAVE_MESSAGES: Record<Exclude<SaveReason, 'ok'>, string> = {
-  'sensitive-tool': 'Las herramientas de seguridad no permiten guardar snippets: manejan credenciales.',
-  secret: 'El contenido parece incluir credenciales o claves, así que no se ha guardado. Quítalas e inténtalo de nuevo.',
-  'empty-name': 'Escribe un nombre para el snippet.',
-  'too-big': 'El contenido es demasiado grande para guardarlo como snippet.',
-  limit: 'Has alcanzado el máximo de snippets. Borra alguno para guardar más.',
+  'sensitive-tool': tr('Las herramientas de seguridad no permiten guardar snippets: manejan credenciales.'),
+  secret: tr('El contenido parece incluir credenciales o claves, así que no se ha guardado. Quítalas e inténtalo de nuevo.'),
+  'empty-name': tr('Escribe un nombre para el snippet.'),
+  'too-big': tr('El contenido es demasiado grande para guardarlo como snippet.'),
+  limit: tr('Has alcanzado el máximo de snippets. Borra alguno para guardar más.'),
 };
 // Se monta con key={tool.id:nonce}: al cambiar de herramienta o restaurar algo, el estado se reinicia solo.
 const ToolWorkspace = forwardRef<HTMLElement, Props>(function ToolWorkspace(
@@ -61,7 +62,7 @@ const ToolWorkspace = forwardRef<HTMLElement, Props>(function ToolWorkspace(
     try {
       // «Cancelar» libera la interfaz al instante aunque la herramienta no atienda la señal (su resultado tardío se ignora por runId).
       const aborted = new Promise<never>((_, reject) => {
-        const cancelled = Object.assign(new Error('Ejecución cancelada.'), { name: 'CancelledError' });
+        const cancelled = Object.assign(new Error(tr('Ejecución cancelada.')), { name: 'CancelledError' });
         if (ac.signal.aborted) reject(cancelled);
         else ac.signal.addEventListener('abort', () => reject(cancelled), { once: true });
       });
@@ -78,7 +79,7 @@ const ToolWorkspace = forwardRef<HTMLElement, Props>(function ToolWorkspace(
       if (id === runId.current) {
         // «Cancelar» no es un error: se cierra el Worker y se avisa con un texto neutro.
         const cancelled = (e as Error)?.name === 'CancelledError';
-        setOutput(cancelled ? 'Ejecución cancelada.' : 'Error: ' + friendlyError(e));
+        setOutput(cancelled ? tr('Ejecución cancelada.') : 'Error: ' + friendlyError(e));
         setError(!cancelled);
         setFiles([]);
       }
@@ -153,24 +154,24 @@ const ToolWorkspace = forwardRef<HTMLElement, Props>(function ToolWorkspace(
   async function copyAs(kind: CopyKind) {
     const text = kind === 'input' ? input : output;
     if (!text) {
-      notify('No hay nada que copiar todavía.');
+      notify(tr('No hay nada que copiar todavía.'));
       return;
     }
     if (await writeClipboardText(formatCopy(kind, text, tool.id))) {
       setCopied(true);
       setTimeout(() => setCopied(false), 1400);
-      notify(kind === 'result' ? 'Resultado copiado' : 'Copiado', { kind: 'success', ttl: 1800 });
-    } else notify('No se pudo copiar al portapapeles.', { kind: 'error' });
+      notify(kind === 'result' ? tr('Resultado copiado') : tr('Copiado'), { kind: 'success', ttl: 1800 });
+    } else notify(tr('No se pudo copiar al portapapeles.'), { kind: 'error' });
   }
   async function exportAs(id: ExportId) {
     if (!output || error) {
-      notify('No hay un resultado que exportar.');
+      notify(tr('No hay un resultado que exportar.'));
       return;
     }
     try {
       const r = await buildExport(id, { tool, output, input, extra, opts });
       save(new Blob([r.text], { type: r.mime }), r.name);
-      notify(`Exportado: ${r.name}`, { kind: 'success' });
+      notify(tr('Exportado: {0}', r.name), { kind: 'success' });
     } catch (e) {
       notify((e as Error).message, { kind: 'error' });
     }
@@ -182,7 +183,7 @@ const ToolWorkspace = forwardRef<HTMLElement, Props>(function ToolWorkspace(
       return;
     }
     (target === 'input' ? setInput : setExtra)(r.text);
-    notify('Pegado desde el portapapeles', { ttl: 1800 });
+    notify(tr('Pegado desde el portapapeles'), { ttl: 1800 });
   }
   function submitSnippet() {
     const r = onSaveSnippet({ name: snipName, input, extra, opts });
@@ -211,16 +212,16 @@ const ToolWorkspace = forwardRef<HTMLElement, Props>(function ToolWorkspace(
         <div className="panel">
           <div className="panel-head">
             <div>
-              <i className="panel-dot purple" /> {tool.noInput ? 'OPCIONES' : 'ENTRADA'}
+              <i className="panel-dot purple" /> {tool.noInput ? tr('OPCIONES') : tr('ENTRADA')}
             </div>
             <div className="head-actions">
               {!tool.noInput && (
-                <button className="subtle" onClick={() => paste('input')} aria-label="Pegar del portapapeles en la entrada">
-                  <ClipboardPaste size={14} /> Pegar
+                <button className="subtle" onClick={() => paste('input')} aria-label={tr('Pegar del portapapeles en la entrada')}>
+                  <ClipboardPaste size={14} /> {tr('Pegar')}
                 </button>
               )}
               <button className="subtle" onClick={reset}>
-                <RotateCcw size={14} /> Restablecer
+                <RotateCcw size={14} /> {tr('Restablecer')}
               </button>
             </div>
           </div>
@@ -237,16 +238,16 @@ const ToolWorkspace = forwardRef<HTMLElement, Props>(function ToolWorkspace(
               spellCheck={false}
               value={input}
               onChange={(e) => setInput(e.target.value)}
-              placeholder="Escribe o pega aquí..."
-              aria-label={tool.inputLabel ?? 'Entrada'}
+              placeholder={tr('Escribe o pega aquí...')}
+              aria-label={tool.inputLabel ?? tr('Entrada')}
             />
           )}
           {tool.secondLabel && (
             <>
               <div className="second-label">
                 <span>{tool.secondLabel}</span>
-                <button className="paste-link" onClick={() => paste('extra')} aria-label="Pegar del portapapeles en el segundo campo">
-                  <ClipboardPaste size={12} /> Pegar
+                <button className="paste-link" onClick={() => paste('extra')} aria-label={tr('Pegar del portapapeles en el segundo campo')}>
+                  <ClipboardPaste size={12} /> {tr('Pegar')}
                 </button>
               </div>
               <textarea
@@ -268,7 +269,7 @@ const ToolWorkspace = forwardRef<HTMLElement, Props>(function ToolWorkspace(
               }}
             >
               <label>
-                Nombre del snippet{' '}
+                {tr('Nombre del snippet')}{' '}
                 <input
                   autoFocus
                   value={snipName}
@@ -278,7 +279,7 @@ const ToolWorkspace = forwardRef<HTMLElement, Props>(function ToolWorkspace(
                 />
               </label>
               <button type="submit" className="subtle">
-                Guardar
+                {tr('Guardar')}
               </button>
               <button
                 type="button"
@@ -288,7 +289,7 @@ const ToolWorkspace = forwardRef<HTMLElement, Props>(function ToolWorkspace(
                   setSnipError('');
                 }}
               >
-                Cancelar
+                {tr('Cancelar')}
               </button>
               {snipError && (
                 <p className="snippet-err" role="alert">
@@ -298,7 +299,7 @@ const ToolWorkspace = forwardRef<HTMLElement, Props>(function ToolWorkspace(
             </form>
           )}
           <div className="panel-foot">
-            <span>{tool.noInput ? '' : `${input.length} caracteres`}</span>
+            <span>{tool.noInput ? '' : tr('{0} caracteres', input.length)}</span>
             <div className="foot-actions">
               {tool.fileInput && (
                 <>
@@ -313,24 +314,25 @@ const ToolWorkspace = forwardRef<HTMLElement, Props>(function ToolWorkspace(
                 disabled={sensitive}
                 title={
                   sensitive
-                    ? 'Las herramientas de seguridad no permiten guardar snippets'
-                    : 'Guardar esta entrada y sus opciones como snippet'
+                    ? tr('Las herramientas de seguridad no permiten guardar snippets')
+                    : tr('Guardar esta entrada y sus opciones como snippet')
                 }
                 onClick={() => {
                   setSaving((s) => !s);
                   setSnipError('');
                 }}
               >
-                <Bookmark size={14} /> Guardar snippet
+                <Bookmark size={14} /> {tr('Guardar snippet')}
               </button>
               {busy && tool.cancelable && (
-                <button className="btn" onClick={cancel} title="Detiene la ejecución en segundo plano">
-                  <Square size={13} fill="currentColor" /> Cancelar
+                <button className="btn" onClick={cancel} title={tr('Detiene la ejecución en segundo plano')}>
+                  <Square size={13} fill="currentColor" /> {tr('Cancelar')}
                 </button>
               )}
               <button className="run-btn" onClick={run} disabled={busy} aria-keyshortcuts="Control+Enter Meta+Enter">
                 <Play size={14} fill="currentColor" />{' '}
-                {busy ? 'Procesando…' : (tool.runLabel ?? (tool.noInput ? 'Generar' : 'Ejecutar herramienta'))} <ArrowRight size={14} />
+                {busy ? tr('Procesando…') : (tool.runLabel ?? (tool.noInput ? tr('Generar') : tr('Ejecutar herramienta')))}{' '}
+                <ArrowRight size={14} />
               </button>
             </div>
           </div>
@@ -339,29 +341,29 @@ const ToolWorkspace = forwardRef<HTMLElement, Props>(function ToolWorkspace(
         <div className="panel output-panel">
           <div className="panel-head">
             <div>
-              <i className="panel-dot green" /> RESULTADO
+              <i className="panel-dot green" /> {tr('RESULTADO')}
             </div>
             <div className="output-actions">
               <button className="subtle" disabled={!output} onClick={() => copyAs('result')}>
-                {copied ? <Check size={14} /> : <Copy size={14} />} {copied ? 'Copiado' : 'Copiar'}
+                {copied ? <Check size={14} /> : <Copy size={14} />} {copied ? tr('Copiado') : tr('Copiar')}
               </button>
               <MenuButton
-                label="Copiar como"
-                ariaLabel="Copiar como…"
+                label={tr('Copiar como')}
+                ariaLabel={tr('Copiar como…')}
                 disabled={!output && !input}
                 items={[
-                  { label: 'Bloque de código Markdown', onSelect: () => copyAs('markdown'), disabled: !hasOutput },
-                  { label: 'Cadena JSON (con escapes)', onSelect: () => copyAs('jsonString'), disabled: !output },
-                  { label: 'La entrada', onSelect: () => copyAs('input'), disabled: !input },
+                  { label: tr('Bloque de código Markdown'), onSelect: () => copyAs('markdown'), disabled: !hasOutput },
+                  { label: tr('Cadena JSON (con escapes)'), onSelect: () => copyAs('jsonString'), disabled: !output },
+                  { label: tr('La entrada'), onSelect: () => copyAs('input'), disabled: !input },
                 ]}
               />
               <MenuButton
                 label={
                   <>
-                    <Download size={14} /> Exportar
+                    <Download size={14} /> {tr('Exportar')}
                   </>
                 }
-                ariaLabel="Exportar resultado"
+                ariaLabel={tr('Exportar resultado')}
                 disabled={!hasOutput}
                 items={items.map((i) => ({ label: i.label, onSelect: () => exportAs(i.id) }))}
               />
@@ -371,13 +373,13 @@ const ToolWorkspace = forwardRef<HTMLElement, Props>(function ToolWorkspace(
             <div className="downloads">
               {files.map((f) => (
                 <button key={f.name} className="subtle" onClick={() => save(f.blob, f.name)}>
-                  <Download size={14} /> Descargar {f.name}
+                  <Download size={14} /> {tr('Descargar')} {f.name}
                 </button>
               ))}
             </div>
           )}
           {showResult && tool.view === 'html' ? (
-            <iframe title="Vista previa" sandbox="" srcDoc={output} />
+            <iframe title={tr('Vista previa')} sandbox="" srcDoc={output} />
           ) : showResult && tool.view === 'sandbox' ? (
             <SandboxFrame html={output} />
           ) : showResult && tool.view === 'tree' ? (
@@ -388,18 +390,20 @@ const ToolWorkspace = forwardRef<HTMLElement, Props>(function ToolWorkspace(
               // zona con scroll: debe poder enfocarse con el teclado para desplazarla (WCAG 2.1.1)
               tabIndex={0}
               role="region"
-              aria-label="Resultado"
+              aria-label={tr('Resultado')}
             >
-              {output || 'El resultado aparecerá aquí cuando ejecutes la herramienta.'}
+              {output || tr('El resultado aparecerá aquí cuando ejecutes la herramienta.')}
             </pre>
           )}
           {showResult && tool.preview && (
-            <iframe className="preview-frame" title="Vista previa" sandbox="" srcDoc={tool.preview(output, input, extra, opts)} />
+            <iframe className="preview-frame" title={tr('Vista previa')} sandbox="" srcDoc={tool.preview(output, input, extra, opts)} />
           )}
           <div className="panel-foot">
-            <span>{output.length} caracteres</span>
+            <span>
+              {output.length} {tr('caracteres')}
+            </span>
             <span className={'ready' + (error ? ' bad' : '')}>
-              <i /> {error ? 'ERROR' : 'LISTO'}
+              <i /> {error ? tr('ERROR') : tr('LISTO')}
             </span>
           </div>
         </div>
@@ -408,7 +412,7 @@ const ToolWorkspace = forwardRef<HTMLElement, Props>(function ToolWorkspace(
       <div className="tip">
         <Sparkles size={16} />
         <span>
-          <b>Consejo:</b> {tool.tip ?? 'Tus datos se procesan en el navegador siempre que la función lo permita.'}
+          <b>Consejo:</b> {tool.tip ?? tr('Tus datos se procesan en el navegador siempre que la función lo permita.')}
         </span>
       </div>
     </section>

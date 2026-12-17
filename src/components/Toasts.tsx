@@ -1,9 +1,10 @@
 import { X } from 'lucide-react';
 import type { Toast } from '../hooks/useToasts';
+import { tr } from '../i18n/core';
 
 export default function Toasts({ toasts, onDismiss }: { toasts: Toast[]; onDismiss: (id: number) => void }) {
   return (
-    <div className="toasts" role="region" aria-label="Avisos" aria-live="polite">
+    <div className="toasts" role="region" aria-label={tr('Avisos')} aria-live="polite">
       {toasts.map((t) => (
         <div key={t.id} className={`toast ${t.kind}`} role={t.kind === 'error' ? 'alert' : 'status'}>
           <span>{t.message}</span>
@@ -18,7 +19,7 @@ export default function Toasts({ toasts, onDismiss }: { toasts: Toast[]; onDismi
               {t.action.label}
             </button>
           )}
-          <button className="toast-close" onClick={() => onDismiss(t.id)} aria-label="Cerrar aviso">
+          <button className="toast-close" onClick={() => onDismiss(t.id)} aria-label={tr('Cerrar aviso')}>
             <X size={14} />
           </button>
         </div>

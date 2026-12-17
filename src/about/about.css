@@ -1,0 +1,136 @@
+/* «Acerca de»: scrollytelling.
+ *
+ * Todo el movimiento va ligado al scroll con CSS nativo (animation-timeline) y solo anima `opacity` y `transform`, que no provocan
+ * recálculo de diseño (CLS = 0) ni trabajo en el hilo principal. Capas, de menos a más:
+ *   1. Base sin animaciones: todo es visible y legible (lo que ve quien no tiene soporte o pide menos movimiento).
+ *   2. `.no-sdt` (lo añade About.tsx solo si el navegador no entiende animation-timeline): mismas transiciones con IntersectionObserver.
+ *   3. @supports (animation-timeline: …) + prefers-reduced-motion: no-preference: animaciones nativas ligadas al scroll.
+ */
+.about{--maxw:1160px;--ease:cubic-bezier(.22,.61,.36,1)}
+.about main{display:block}
+.about h1,.about h2,.about h3{font-family:Manrope,sans-serif;margin:0}
+.about em{font-style:normal;color:var(--accent)}
+.about a:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.kicker{font:500 11px 'DM Mono',monospace;letter-spacing:1.6px;color:var(--accent);margin:0 0 12px}
+.lead{font-size:clamp(15px,1.5vw,17px);line-height:1.7;color:var(--soft);margin:16px 0 0;max-width:62ch}
+.fine{font-size:13px;line-height:1.6;color:var(--muted);margin:12px 0 0;max-width:62ch}
+.fine a{color:var(--accent)}
+
+/* ---- Barra de progreso de lectura (borde izquierdo) ---- */
+.about-progress{position:fixed;inset:64px auto 0 0;width:3px;z-index:20;pointer-events:none}
+.about-progress i{display:block;height:100%;transform-origin:top;transform:scaleY(var(--p,0));background:linear-gradient(var(--accent),var(--green))}
+
+/* ---- Portada ---- */
+.hero-s{position:relative;min-height:calc(100svh - 64px);display:flex;flex-direction:column;justify-content:center;padding:48px 20px 72px}
+.hero-s-inner{position:relative;z-index:1;max-width:var(--maxw);margin:0 auto;width:100%;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.95fr);gap:clamp(28px,5vw,64px);align-items:center}
+.hero-s h1{font-size:clamp(30px,4.6vw,52px);line-height:1.1;letter-spacing:-.03em;font-weight:800}
+.btn-primary,.btn-ghost{display:inline-flex;align-items:center;gap:9px;margin-top:26px;padding:12px 20px;border-radius:11px;font:700 14px 'DM Sans',sans-serif;text-decoration:none}
+.btn-primary{background:linear-gradient(135deg,#8979ff,#6655e9);color:#fff;box-shadow:0 12px 34px #6655e955}
+.btn-primary:hover{filter:brightness(1.08)}
+.btn-ghost{border:1px solid var(--border);background:var(--panel);color:var(--text)}
+.btn-ghost:hover{border-color:var(--accent);color:var(--accent)}
+.hero-figure{margin:0;border-radius:18px;overflow:hidden;border:1px solid var(--border);background:var(--panel);box-shadow:0 30px 80px #0006;aspect-ratio:1200/630;will-change:transform}
+.hero-figure img{display:block;width:100%;height:auto;aspect-ratio:1200/630}
+.scroll-hint{position:absolute;left:50%;bottom:22px;width:26px;height:42px;margin-left:-13px;border:2px solid var(--border);border-radius:14px;display:block}
+.scroll-hint span{position:absolute;left:50%;top:8px;width:4px;height:8px;margin-left:-2px;border-radius:2px;background:var(--accent)}
+.scroll-hint:hover{border-color:var(--accent)}
+
+/* ---- Capítulos ---- */
+.chapter{position:relative;max-width:var(--maxw);margin:0 auto;padding:clamp(56px,9vw,120px) 20px;scroll-margin-top:64px}
+.chapter h2{font-size:clamp(24px,3.2vw,38px);line-height:1.18;letter-spacing:-.025em;font-weight:800}
+.section-head{max-width:760px;margin-bottom:clamp(28px,4vw,52px)}
+.chapter-grid{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:clamp(32px,6vw,88px);align-items:start}
+/* Columna fija: se queda a la vista mientras las tarjetas de la derecha pasan por delante. */
+.sticky-col{position:sticky;top:104px}
+.scroll-col{display:grid;gap:clamp(20px,10vh,96px);padding:6vh 0 18vh}
+.story-card,.feature,.tl-card{border:1px solid var(--border);background:var(--panel);border-radius:16px;padding:clamp(20px,2.4vw,30px)}
+.story-card h3,.feature h3,.tl-card h3{font-size:clamp(17px,1.7vw,21px);font-weight:700;letter-spacing:-.01em;margin-bottom:10px}
+.story-card p,.feature p,.tl-card p{font-size:15px;line-height:1.7;color:var(--soft);margin:0}
+.big-number{margin:26px 0 0;font:800 clamp(64px,10vw,112px)/1 Manrope,sans-serif;letter-spacing:-.05em;color:var(--text)}
+.big-number small{display:block;font:500 12px 'DM Mono',monospace;letter-spacing:2px;text-transform:uppercase;color:var(--muted);margin-top:8px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;list-style:none;margin:22px 0 0;padding:0}
+.chips li{font:12px 'DM Sans',sans-serif;color:var(--soft);border:1px solid var(--border);background:var(--panel2);border-radius:99px;padding:5px 11px}
+.chips b{font:500 11px 'DM Mono',monospace;color:var(--accent);margin-left:4px}
+
+/* ---- Características ---- */
+.feature-grid{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:16px}
+.feature-icon{width:40px;height:40px;border-radius:11px;display:grid;place-items:center;margin-bottom:16px;color:var(--accent);background:#8272ff1c}
+
+/* ---- Hilo vertical progresivo (stack) ---- */
+.timeline{position:relative;list-style:none;margin:0;padding:0 0 0 clamp(44px,6vw,72px);display:grid;gap:clamp(20px,4vw,36px);max-width:860px}
+.timeline::before,.tl-fill{content:'';position:absolute;left:clamp(14px,2.4vw,22px);top:0;bottom:0;width:3px;border-radius:2px}
+.timeline::before{background:var(--border)}
+.tl-fill{background:linear-gradient(var(--accent),var(--green));transform-origin:top;transform:scaleY(var(--tp,0));pointer-events:none}
+.tl-item{position:relative}
+.tl-dot{position:absolute;left:calc(-1 * clamp(44px,6vw,72px) + clamp(14px,2.4vw,22px) + 1.5px - 8px);top:26px;width:16px;height:16px;border-radius:50%;border:3px solid var(--border);background:var(--bg);box-sizing:border-box}
+.tl-item.in .tl-dot{border-color:var(--accent);background:var(--accent);box-shadow:0 0 0 6px #8272ff2e}
+.tl-tag{font:500 11px 'DM Mono',monospace!important;letter-spacing:1.4px;color:var(--accent)!important;margin:0 0 8px!important}
+
+/* ---- Autor ---- */
+.author-card{display:grid;grid-template-columns:auto minmax(0,1fr);gap:clamp(20px,4vw,40px);align-items:start;border:1px solid var(--border);border-radius:20px;padding:clamp(24px,4vw,44px);background:radial-gradient(ellipse at 100% 0,#6354df22,transparent 60%),var(--panel)}
+.avatar-lg{width:88px;height:88px;border-radius:26px;display:grid;place-items:center;font:800 30px Manrope,sans-serif;color:#fff;background:linear-gradient(135deg,#a99cff,#6554ed);box-shadow:0 16px 40px #6554ed55}
+.author-links{display:flex;flex-wrap:wrap;gap:10px;list-style:none;margin:22px 0 0;padding:0}
+.author-links a{display:inline-flex;align-items:center;gap:7px;padding:9px 14px;border:1px solid var(--border);background:var(--panel2);border-radius:10px;color:var(--text);text-decoration:none;font:600 13px 'DM Sans',sans-serif}
+.author-links a:hover{border-color:var(--accent);color:var(--accent)}
+
+/* ---- Resplandores decorativos (parallax sutil) ---- */
+.glow{position:absolute;z-index:0;border-radius:50%;filter:blur(70px);opacity:.28;pointer-events:none;width:min(46vw,520px);aspect-ratio:1}
+.glow-a{top:6%;right:-8%;background:#7666ed}
+.glow-b{top:18%;left:-14%;background:#4aa8d8;opacity:.16}
+.glow-c{bottom:4%;right:-10%;background:#5bd6ae;opacity:.14}
+.light .glow{opacity:.2}
+.chapter>.chapter-grid,.chapter>.section-head,.chapter>.feature-grid,.chapter>.timeline,.chapter>.author-card{position:relative;z-index:1}
+
+@media(max-width:900px){
+  .hero-s{min-height:auto;padding-top:32px}
+  .hero-s-inner{grid-template-columns:1fr}
+  .hero-figure{order:-1}
+  .chapter-grid{grid-template-columns:1fr}
+  .sticky-col{position:static}
+  .scroll-col{padding:0;gap:16px}
+  .scroll-hint{display:none}
+  .author-card{grid-template-columns:1fr}
+  .avatar-lg{width:68px;height:68px;border-radius:20px;font-size:24px}
+}
+
+/* ---- Capa 2: emulación sin animation-timeline ---- */
+.no-sdt .reveal,.no-sdt .story-card{opacity:0;transform:translateY(24px);transition:opacity .6s var(--ease),transform .6s var(--ease)}
+.no-sdt .reveal.in,.no-sdt .story-card.in{opacity:1;transform:none}
+.no-sdt .tl-dot{transition:background .3s,border-color .3s,box-shadow .3s}
+
+/* ---- Capa 3: animaciones nativas ligadas al scroll ---- */
+@media(prefers-reduced-motion:no-preference){
+  @supports (animation-timeline:scroll()){
+    @keyframes grow{to{transform:scaleY(1)}}
+    @keyframes rise{from{opacity:0;transform:translateY(34px)}to{opacity:1;transform:none}}
+    /* Tarjetas de la historia: se atenúan al entrar y al salir, así la que se lee en el centro es siempre la protagonista. */
+    @keyframes focus{0%{opacity:.18;transform:translateY(40px) scale(.98)}30%,70%{opacity:1;transform:none}100%{opacity:.18;transform:translateY(-26px) scale(.98)}}
+    @keyframes drift{from{transform:translateY(-48px)}to{transform:translateY(48px)}}
+    @keyframes lift{to{transform:translateY(70px) scale(.96);opacity:.55}}
+    @keyframes fade-out{to{opacity:0;transform:translateY(-12px)}}
+    @keyframes dot-on{to{background:var(--accent);border-color:var(--accent);box-shadow:0 0 0 6px #8272ff2e;transform:scale(1.15)}}
+
+    /* progreso de lectura de toda la página */
+    .about-progress i{transform:scaleY(0);animation:grow linear both;animation-timeline:scroll(root block)}
+    /* portada: la imagen baja más despacio que el texto (parallax) y todo se atenúa al irse */
+    .hero-figure{animation:lift linear both;animation-timeline:scroll(root block);animation-range:0 70vh}
+    .hero-copy{animation:fade-out linear both;animation-timeline:scroll(root block);animation-range:10vh 60vh}
+    .scroll-hint{animation:fade-out linear both;animation-timeline:scroll(root block);animation-range:0 20vh}
+    .reveal{opacity:0;animation:rise linear both;animation-timeline:view();animation-range:entry 4% entry 60%}
+    .story-card.focus{opacity:.18;animation:focus linear both;animation-timeline:view();animation-range:cover 0% cover 100%}
+    .glow{animation:drift linear both;animation-timeline:view();animation-range:cover 0% cover 100%}
+    /* hilo vertical: la línea se rellena según se avanza y cada punto se enciende al pasar por el centro de la pantalla */
+    .timeline{view-timeline:--tl block}
+    .tl-fill{transform:scaleY(0);animation:grow linear both;animation-timeline:--tl;animation-range:cover 20% cover 80%}
+    .tl-dot{animation:dot-on linear both;animation-timeline:view();animation-range:cover 40% cover 48%}
+  }
+}
+
+/* ---- Menos movimiento: todo visible y quieto ---- */
+@media(prefers-reduced-motion:reduce){
+  .reveal,.story-card,.hero-figure,.hero-copy,.glow{opacity:1!important;transform:none!important;animation:none!important;transition:none!important}
+  .about-progress i{animation:none!important;transform:scaleY(var(--p,0))}
+  .tl-fill{animation:none!important;transform:scaleY(1)}
+  .tl-dot{animation:none!important;border-color:var(--accent);background:var(--accent)}
+}
+@media print{.about-progress,.glow,.scroll-hint,.site-top{display:none}.reveal,.story-card{opacity:1!important;transform:none!important}}

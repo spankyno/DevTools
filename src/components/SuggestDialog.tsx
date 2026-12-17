@@ -1,6 +1,7 @@
 import { containsSecret } from '../lib/privacy';
 import type { Suggestion } from '../lib/detect';
 import Modal from './Modal';
+import { tr } from '../i18n/core';
 
 type Props = {
   open: boolean;
@@ -14,14 +15,17 @@ type Props = {
 export default function SuggestDialog({ open, onClose, text, suggestions, nameOf, onPick }: Props) {
   const secret = containsSecret(text);
   const one = text.replace(/\s+/g, ' ').trim();
-  const preview = secret ? '(oculto: parece contener credenciales)' : one.length > 120 ? one.slice(0, 119) + '…' : one;
+  const preview = secret ? tr('(oculto: parece contener credenciales)') : one.length > 120 ? one.slice(0, 119) + '…' : one;
   return (
-    <Modal open={open} onClose={onClose} title="Contenido del portapapeles">
-      <p className="lib-note">Leído del portapapeles solo porque lo has pedido. No se guarda ni se envía a ningún sitio.</p>
-      <blockquote className="clip-preview" aria-label="Vista previa">
-        {preview} <small>({text.length} caracteres)</small>
+    <Modal open={open} onClose={onClose} title={tr('Contenido del portapapeles')}>
+      <p className="lib-note">{tr('Leído del portapapeles solo porque lo has pedido. No se guarda ni se envía a ningún sitio.')}</p>
+      <blockquote className="clip-preview" aria-label={tr('Vista previa')}>
+        {preview}{' '}
+        <small>
+          ({text.length} {tr('caracteres)')}
+        </small>
       </blockquote>
-      <h3 className="lib-day">Abrir con…</h3>
+      <h3 className="lib-day">{tr('Abrir con…')}</h3>
       <ul className="lib-list suggest-list">
         {suggestions.map((s) => (
           <li key={s.toolId} className="lib-row">

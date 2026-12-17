@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { loadTool, peekTool } from '../tools/catalog';
 import type { ToolDef } from '../tools/types';
+import { tr } from '../i18n/core';
 
 type State = { id: string; tool?: ToolDef; error?: string };
 
@@ -18,7 +19,9 @@ export function useTool(id: string): { tool: ToolDef | null; error: string | nul
         alive &&
         setState({
           id,
-          error: 'No se pudo cargar la herramienta. Si estás sin conexión, ábrela una vez con conexión o usa «Descargar todo» en Ajustes.',
+          error: tr(
+            'No se pudo cargar la herramienta. Si estás sin conexión, ábrela una vez con conexión o usa «Descargar todo» en Ajustes.',
+          ),
         }),
     );
     return () => {

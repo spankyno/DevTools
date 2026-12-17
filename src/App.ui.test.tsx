@@ -688,7 +688,7 @@ describe('ajustes y privacidad', () => {
     expect(document.querySelector('.app')!.classList.contains('light')).toBe(true);
     await user.click(within(d).getByRole('radio', { name: 'Oscuro' }));
     expect(document.querySelector('.app')!.classList.contains('dark')).toBe(true);
-    expect(stored('settings')).toEqual({ theme: 'dark', recordHistory: true });
+    expect(stored('settings')).toEqual({ theme: 'dark', recordHistory: true, lang: 'es' });
     cleanup();
     setup();
     expect(document.querySelector('.app')!.classList.contains('dark')).toBe(true);

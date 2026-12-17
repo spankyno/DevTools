@@ -3,6 +3,7 @@ import { defaultPwaApi, type CacheStatus, type PackagesStatus, type PwaApi } fro
 import { KEYS } from '../lib/storage';
 import { usePersisted } from './usePersisted';
 import type { Notify } from './useToasts';
+import { tr } from '../i18n/core';
 
 const NO_PINS: string[] = [];
 const validPins = (v: unknown): string[] | null =>
@@ -50,7 +51,7 @@ export function usePwa(notify: Notify, api: PwaApi = defaultPwaApi, enabled = im
     let alive = true;
     api.register({
       onWaiting: (activate) =>
-        notify('Hay una versión nueva de DevTools Toolbox.', { sticky: true, action: { label: 'Actualizar', run: activate } }),
+        notify(tr('Hay una versión nueva de DevTools Toolbox.'), { sticky: true, action: { label: tr('Actualizar'), run: activate } }),
       onReload: () => window.location.reload(),
       onControlled: () => {
         if (alive) {
@@ -72,7 +73,7 @@ export function usePwa(notify: Notify, api: PwaApi = defaultPwaApi, enabled = im
       setPrecache({
         status: r.failed ? 'error' : 'done',
         ...r,
-        message: r.failed ? `${r.failed} archivo(s) no se pudieron descargar.` : undefined,
+        message: r.failed ? tr('{0} archivo(s) no se pudieron descargar.', r.failed) : undefined,
       });
       refreshStatus();
     } catch (e) {
@@ -93,7 +94,7 @@ export function usePwa(notify: Notify, api: PwaApi = defaultPwaApi, enabled = im
           total: r.total,
           failed: r.failed,
           removed: r.removed,
-          message: r.failed ? `${r.failed} archivo(s) no se pudieron descargar.` : undefined,
+          message: r.failed ? tr('{0} archivo(s) no se pudieron descargar.', r.failed) : undefined,
         });
         refreshStatus();
         refreshPackages();
@@ -120,7 +121,7 @@ export function usePwa(notify: Notify, api: PwaApi = defaultPwaApi, enabled = im
         if (known.length !== wanted.length) setPins(known); // un paquete que ya no existe en esta versión se olvida
         if (!st.packages.some((p) => known.includes(p.id) && p.files.some((f) => !f.cached))) return;
         const r = await api.setPackages(known, () => undefined, false);
-        if (!r.failed) notify(`Paquetes sin conexión al día (${r.done} archivos).`);
+        if (!r.failed) notify(tr('Paquetes sin conexión al día ({0} archivos).', r.done));
         refreshStatus();
         refreshPackages();
       })

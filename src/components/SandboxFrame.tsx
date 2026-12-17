@@ -1,4 +1,5 @@
 import { useRef } from 'react';
+import { tr } from '../i18n/core';
 
 /**
  * Ejecuta un documento HTML con scripts (JavaScript Playground) en un iframe aislado.
@@ -31,7 +32,7 @@ export default function SandboxFrame({ html }: { html: string }) {
     <iframe
       key={html.length + ':' + hash(html)}
       ref={ref}
-      title="Ejecución aislada"
+      title={tr('Ejecución aislada')}
       src={`${import.meta.env.BASE_URL}sandbox/${page}.htm`}
       // '*' es necesario: el origen de un iframe aislado es opaco («null»). El contenido es el propio código del usuario.
       onLoad={() => ref.current?.contentWindow?.postMessage({ type: 'dt-sandbox', html }, '*')}

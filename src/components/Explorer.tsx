@@ -1,6 +1,7 @@
 import { ArrowRight, Search, Star } from 'lucide-react';
 import type { ToolListing } from '../tools/types';
 import { preloadTool } from '../tools/catalog';
+import { tr } from '../i18n/core';
 
 type Props = {
   query: string;
@@ -21,21 +22,25 @@ export default function Explorer({ query, onQuery, title, visible, active, favor
           <Search size={19} />
           <input
             id="explorer-search"
-            placeholder="Buscar una herramienta…  (pulsa / )"
+            placeholder={tr('Buscar una herramienta…  (pulsa / )')}
             value={query}
             onChange={(e) => onQuery(e.target.value)}
-            aria-label="Buscar herramientas"
+            aria-label={tr('Buscar herramientas')}
           />
         </div>
-        <div className="result-count">{visible.length} herramientas</div>
+        <div className="result-count">
+          {visible.length} {tr('herramientas')}
+        </div>
       </div>
       <section className="catalog">
         <div className="catalog-title">
           <div>
-            <div className="tool-kicker">EXPLORA</div>
+            <div className="tool-kicker">{tr('EXPLORA')}</div>
             <h2>{title}</h2>
           </div>
-          <span>{visible.length} disponibles</span>
+          <span>
+            {visible.length} {tr('disponibles')}
+          </span>
         </div>
         <div className="tool-grid">
           {visible.map((t) => (
@@ -55,7 +60,7 @@ export default function Explorer({ query, onQuery, title, visible, active, favor
               <b>{t.name}</b>
               <p>{t.desc}</p>
               <div className="card-meta">
-                <span>{t.category}</span>
+                <span>{tr(t.category)}</span>
                 {favorites.includes(t.id) && <Star size={13} fill="currentColor" />}
               </div>
             </button>

@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, type KeyboardEvent as RKeyboardEvent, type ReactNode, type RefObject } from 'react';
 import { X } from 'lucide-react';
+import { tr } from '../i18n/core';
 
 const FOCUSABLE =
   'a[href],button:not([disabled]),textarea:not([disabled]),input:not([disabled]),select:not([disabled]),[tabindex]:not([tabindex="-1"])';
@@ -85,7 +86,7 @@ export default function Modal({ open, onClose, title, children, wide, className 
       >
         <div className={hideHeader ? 'modal-head sr-only' : 'modal-head'}>
           <h2 id={titleId}>{title}</h2>
-          <button className="icon-btn" onClick={onClose} aria-label="Cerrar">
+          <button className="icon-btn" onClick={onClose} aria-label={tr('Cerrar')}>
             <X size={17} />
           </button>
         </div>

@@ -33,7 +33,9 @@ import CommandPalette, { type Cmd } from './components/CommandPalette';
 import LibraryPanel, { type LibraryTab } from './components/LibraryPanel';
 import SettingsDialog, { type SettingsSection } from './components/SettingsDialog';
 import SuggestDialog from './components/SuggestDialog';
+import SiteFooter from './components/SiteFooter';
 import Toasts from './components/Toasts';
+import { pl, tr } from './i18n/core';
 
 const NO_IDS: string[] = [];
 const NO_HISTORY: HistoryEntry[] = [];
@@ -158,7 +160,7 @@ export default function App({ pwaApi, pwaEnabled }: AppProps = {}) {
       const res = addSnippet(snippets, { toolId: meta.id, ...d }, sensitive);
       if (!res.ok) return res.reason;
       setSnippets(res.list);
-      notify('Snippet guardado', { kind: 'success' });
+      notify(tr('Snippet guardado'), { kind: 'success' });
       return 'ok';
     },
     [snippets, meta.id, sensitive, setSnippets, notify],
@@ -186,14 +188,19 @@ export default function App({ pwaApi, pwaEnabled }: AppProps = {}) {
     if ('error' in rep) return rep.error;
     if (rep.added.length) setSnippets((s) => [...rep.added, ...s]);
     const skipped = [
-      rep.duplicates && `${rep.duplicates} repetidos`,
-      rep.unknownTool && `${rep.unknownTool} de herramientas desconocidas`,
-      rep.sensitive && `${rep.sensitive} de herramientas de seguridad`,
-      rep.secret && `${rep.secret} con posibles credenciales`,
-      rep.invalid && `${rep.invalid} no válidos`,
-      rep.overLimit && `${rep.overLimit} por superar el límite`,
+      rep.duplicates && tr('{0} repetidos', rep.duplicates),
+      rep.unknownTool && tr('{0} de herramientas desconocidas', rep.unknownTool),
+      rep.sensitive && tr('{0} de herramientas de seguridad', rep.sensitive),
+      rep.secret && tr('{0} con posibles credenciales', rep.secret),
+      rep.invalid && tr('{0} no válidos', rep.invalid),
+      rep.overLimit && tr('{0} por superar el límite', rep.overLimit),
     ].filter(Boolean);
-    return `Importados ${rep.added.length} snippet${rep.added.length === 1 ? '' : 's'}${skipped.length ? ` (omitidos: ${skipped.join(', ')})` : ''}.`;
+    return tr(
+      'Importados {0} {1}{2}.',
+      rep.added.length,
+      pl(rep.added.length, 'snippet', 'snippets'),
+      skipped.length ? tr(' (omitidos: {0})', skipped.join(', ')) : '',
+    );
   };
   const clearEverything = () => {
     resetSettings();
@@ -203,7 +210,7 @@ export default function App({ pwaApi, pwaEnabled }: AppProps = {}) {
     resetSnippets();
     pwa.resetPins();
     clearAll();
-    notify('Se han borrado todos tus datos locales.', { kind: 'success' });
+    notify(tr('Se han borrado todos tus datos locales.'), { kind: 'success' });
   };
 
   const openFrom = (initial: Initial & { toolId: string }, msg: string) => {
@@ -268,39 +275,39 @@ export default function App({ pwaApi, pwaEnabled }: AppProps = {}) {
   };
   const commands = useMemo<Cmd[]>(
     () => [
-      { id: 'paste', label: 'Pegar del portapapeles y sugerir herramienta', keys: keysOf('paste'), run: () => void pasteAndSuggest() },
-      { id: 'history', label: 'Abrir el historial', keys: keysOf('library'), run: () => setLibrary({ open: true, tab: 'history' }) },
-      { id: 'snippets', label: 'Abrir los snippets', keys: keysOf('snippets'), run: () => setLibrary({ open: true, tab: 'snippets' }) },
-      { id: 'favorite', label: 'Marcar o quitar la herramienta actual de favoritas', keys: keysOf('favorite'), run: toggleFavorite },
+      { id: 'paste', label: tr('Pegar del portapapeles y sugerir herramienta'), keys: keysOf('paste'), run: () => void pasteAndSuggest() },
+      { id: 'history', label: tr('Abrir el historial'), keys: keysOf('library'), run: () => setLibrary({ open: true, tab: 'history' }) },
+      { id: 'snippets', label: tr('Abrir los snippets'), keys: keysOf('snippets'), run: () => setLibrary({ open: true, tab: 'snippets' }) },
+      { id: 'favorite', label: tr('Marcar o quitar la herramienta actual de favoritas'), keys: keysOf('favorite'), run: toggleFavorite },
       {
         id: 'run',
-        label: 'Ejecutar la herramienta actual',
+        label: tr('Ejecutar la herramienta actual'),
         keys: keysOf('run'),
         run: () => window.dispatchEvent(new CustomEvent('dt:command', { detail: 'run' })),
       },
       {
         id: 'copy',
-        label: 'Copiar el resultado',
+        label: tr('Copiar el resultado'),
         keys: keysOf('copy'),
         run: () => window.dispatchEvent(new CustomEvent('dt:command', { detail: 'copy' })),
       },
       {
         id: 'export',
-        label: 'Exportar el resultado',
+        label: tr('Exportar el resultado'),
         keys: keysOf('export'),
         run: () => window.dispatchEvent(new CustomEvent('dt:command', { detail: 'export' })),
       },
-      { id: 'theme', label: 'Cambiar de tema (claro u oscuro)', keys: keysOf('theme'), run: toggleTheme },
-      { id: 'offline', label: 'Preparar el uso sin conexión', run: () => setSettingsDlg({ open: true, section: 'offline' }) },
+      { id: 'theme', label: tr('Cambiar de tema (claro u oscuro)'), keys: keysOf('theme'), run: toggleTheme },
+      { id: 'offline', label: tr('Preparar el uso sin conexión'), run: () => setSettingsDlg({ open: true, section: 'offline' }) },
       {
         id: 'settings',
-        label: 'Ajustes y privacidad',
+        label: tr('Ajustes y privacidad'),
         keys: keysOf('settings'),
         run: () => setSettingsDlg({ open: true, section: 'privacy' }),
       },
       {
         id: 'help',
-        label: 'Ayuda y atajos de teclado',
+        label: tr('Ayuda y atajos de teclado'),
         keys: keysOf('help'),
         run: () => setSettingsDlg({ open: true, section: 'shortcuts' }),
       },
@@ -311,19 +318,19 @@ export default function App({ pwaApi, pwaEnabled }: AppProps = {}) {
 
   const title =
     category === 'Todas'
-      ? 'Todas las herramientas'
+      ? tr('Todas las herramientas')
       : category === 'Favoritos'
-        ? 'Tus favoritas'
+        ? tr('Tus favoritas')
         : category === 'Recientes'
-          ? 'Usadas recientemente'
-          : category;
+          ? tr('Usadas recientemente')
+          : tr(category);
   const emptyMessage = query
-    ? 'No hay herramientas que coincidan con tu búsqueda.'
+    ? tr('No hay herramientas que coincidan con tu búsqueda.')
     : category === 'Favoritos'
-      ? 'Todavía no tienes favoritos. Marca la estrella de una herramienta.'
+      ? tr('Todavía no tienes favoritos. Marca la estrella de una herramienta.')
       : category === 'Recientes'
-        ? 'Aún no has usado ninguna herramienta (o el historial está desactivado).'
-        : 'No hay herramientas en esta categoría.';
+        ? tr('Aún no has usado ninguna herramienta (o el historial está desactivado).')
+        : tr('No hay herramientas en esta categoría.');
 
   return (
     <div className={`app ${theme}`}>
@@ -343,7 +350,7 @@ export default function App({ pwaApi, pwaEnabled }: AppProps = {}) {
       {sidebar && <div className="scrim" onClick={() => setSidebar(false)} />}
       <main className="main">
         <header className="topbar">
-          <button className="menu-btn" onClick={() => setSidebar(true)} aria-label="Abrir menú">
+          <button className="menu-btn" onClick={() => setSidebar(true)} aria-label={tr('Abrir menú')}>
             <Menu />
           </button>
           <div className="breadcrumbs">
@@ -353,27 +360,27 @@ export default function App({ pwaApi, pwaEnabled }: AppProps = {}) {
             className="search-trigger"
             onClick={() => setPalette(true)}
             // el texto visible se oculta en pantallas estrechas: el nombre accesible lo lleva siempre y contiene el texto visible (WCAG 2.5.3)
-            aria-label={`Buscar herramientas… ${formatKeys('Mod+K')}`}
+            aria-label={tr('Buscar herramientas… {0}', formatKeys('Mod+K'))}
             aria-keyshortcuts="Control+K Meta+K"
           >
-            <Search size={15} /> <span>Buscar herramientas…</span> <kbd>{formatKeys('Mod+K')}</kbd>
+            <Search size={15} /> <span>{tr('Buscar herramientas…')}</span> <kbd>{formatKeys('Mod+K')}</kbd>
           </button>
           <div className="top-actions">
             {!online && (
               <span className="offline-pill" role="status">
-                <WifiOff size={13} /> Sin conexión
+                <WifiOff size={13} /> {tr('Sin conexión')}
               </span>
             )}
             <span className="local-pill">
               <i /> LOCAL*
             </span>
-            <button className="icon-btn" onClick={() => setLibrary({ open: true, tab: 'history' })} aria-label="Historial y snippets">
+            <button className="icon-btn" onClick={() => setLibrary({ open: true, tab: 'history' })} aria-label={tr('Historial y snippets')}>
               <History size={18} />
             </button>
-            <button className="icon-btn" onClick={() => setSettingsDlg({ open: true })} aria-label="Ajustes y ayuda">
+            <button className="icon-btn" onClick={() => setSettingsDlg({ open: true })} aria-label={tr('Ajustes y ayuda')}>
               <SettingsIcon size={18} />
             </button>
-            <button className="icon-btn" onClick={toggleTheme} aria-label="Cambiar tema">
+            <button className="icon-btn" onClick={toggleTheme} aria-label={tr('Cambiar tema')}>
               {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
             </button>
           </div>
@@ -413,12 +420,7 @@ export default function App({ pwaApi, pwaEnabled }: AppProps = {}) {
               onRetry={retryLoad}
             />
           )}
-          <footer>
-            <span>© 2026 DevTools Toolbox</span>
-            <span>
-              Hecho para trabajar mejor <b>✦</b>
-            </span>
-          </footer>
+          <SiteFooter />
         </div>
       </main>
 
@@ -444,29 +446,29 @@ export default function App({ pwaApi, pwaEnabled }: AppProps = {}) {
         onOpenHistory={(e) =>
           openFrom(
             { toolId: e.toolId, input: e.input, extra: e.extra, opts: e.opts },
-            'Restaurado desde el historial. Pulsa Ejecutar (Ctrl+Enter) para ver el resultado.',
+            tr('Restaurado desde el historial. Pulsa Ejecutar (Ctrl+Enter) para ver el resultado.'),
           )
         }
         onDeleteHistory={(id) => setHistory((h) => removeEntry(h, id))}
         onClearHistory={() => {
           setHistory(NO_HISTORY);
-          notify('Historial borrado', { kind: 'success' });
+          notify(tr('Historial borrado'), { kind: 'success' });
         }}
         onOpenSnippet={(s) =>
           openFrom(
             { toolId: s.toolId, input: s.input, extra: s.extra, opts: s.opts },
-            `Snippet «${s.name}» cargado. Pulsa Ejecutar (Ctrl+Enter).`,
+            tr('Snippet «{0}» cargado. Pulsa Ejecutar (Ctrl+Enter).', s.name),
           )
         }
         onRenameSnippet={(id, name) => setSnippets((s) => renameSnippet(s, id, name))}
         onDeleteSnippet={(id) => setSnippets((s) => removeSnippet(s, id))}
         onClearSnippets={() => {
           setSnippets(NO_SNIPPETS);
-          notify('Snippets borrados', { kind: 'success' });
+          notify(tr('Snippets borrados'), { kind: 'success' });
         }}
         onExportSnippets={() => {
           download(serializeSnippets(snippets), `devtools-snippets-${stamp(Date.now()).slice(0, 8)}.json`, 'application/json');
-          notify('Snippets exportados', { kind: 'success' });
+          notify(tr('Snippets exportados'), { kind: 'success' });
         }}
         onImportSnippets={importSnippets}
       />
@@ -482,15 +484,15 @@ export default function App({ pwaApi, pwaEnabled }: AppProps = {}) {
         onClearHistory={() => {
           setHistory(NO_HISTORY);
           setRecent(NO_IDS);
-          notify('Historial borrado', { kind: 'success' });
+          notify(tr('Historial borrado'), { kind: 'success' });
         }}
         onClearSnippets={() => {
           setSnippets(NO_SNIPPETS);
-          notify('Snippets borrados', { kind: 'success' });
+          notify(tr('Snippets borrados'), { kind: 'success' });
         }}
         onClearFavorites={() => {
           setFavorites(NO_IDS);
-          notify('Favoritas borradas', { kind: 'success' });
+          notify(tr('Favoritas borradas'), { kind: 'success' });
         }}
         onClearAll={clearEverything}
         version={__APP_VERSION__}

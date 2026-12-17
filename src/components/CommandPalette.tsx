@@ -3,6 +3,7 @@ import { Command, Search, Zap } from 'lucide-react';
 import type { ToolListing } from '../tools/types';
 import { norm, scoreTool, searchTools } from '../lib/search';
 import Modal from './Modal';
+import { tr } from '../i18n/core';
 
 export type Cmd = { id: string; label: string; keys?: string; run: () => void };
 type Item = { key: string; group: string; title: string; sub: string; kind: 'tool' | 'cmd'; keys?: string; run: () => void };
@@ -38,13 +39,13 @@ export default function CommandPalette({ open, onClose, tools, recent, favorites
       key: `t:${t.id}`,
       group,
       title: t.name,
-      sub: t.category,
+      sub: tr(t.category),
       kind: 'tool',
       run: () => onSelectTool(t.id),
     });
     const cmdItem = (c: Cmd): Item => ({
       key: `c:${c.id}`,
-      group: 'Acciones',
+      group: tr('Acciones'),
       title: c.label,
       sub: '',
       kind: 'cmd',
@@ -63,14 +64,14 @@ export default function CommandPalette({ open, onClose, tools, recent, favorites
             seen.add(t.id);
             return toolItem(t, group);
           });
-      return [...take(recent, 'Recientes', 5), ...take(favorites, 'Favoritas', 5), ...commands.map(cmdItem)];
+      return [...take(recent, tr('Recientes'), 5), ...take(favorites, tr('Favoritas'), 5), ...commands.map(cmdItem)];
     }
     const boost = (id: string) =>
       Math.max(0, 25 - recent.indexOf(id) * 5) * (recent.includes(id) ? 1 : 0) + (favorites.includes(id) ? 15 : 0);
     const nq = norm(query).split(/\s+/);
     const cmds = commands.filter((c) => nq.every((w) => norm(c.label).includes(w))).slice(0, 4);
     const found = searchTools(query, tools, boost).slice(0, MAX_RESULTS);
-    const toolItems = found.map((t) => toolItem(t, 'Herramientas')),
+    const toolItems = found.map((t) => toolItem(t, tr('Herramientas'))),
       cmdItems = cmds.map(cmdItem);
     // Si las herramientas solo coinciden de forma débil (aproximada o por la descripción), la acción pedida va primero.
     return cmdItems.length && (!found.length || scoreTool(query, found[0]) < 60)
@@ -106,7 +107,7 @@ export default function CommandPalette({ open, onClose, tools, recent, favorites
 
   let lastGroup = '';
   return (
-    <Modal open={open} onClose={onClose} title="Búsqueda rápida" className="palette" hideHeader initialFocus={input}>
+    <Modal open={open} onClose={onClose} title={tr('Búsqueda rápida')} className="palette" hideHeader initialFocus={input}>
       <div className="palette-search">
         <Search size={18} />
         <input
@@ -114,7 +115,7 @@ export default function CommandPalette({ open, onClose, tools, recent, favorites
           value={q}
           onChange={(e) => setQ(e.target.value)}
           onKeyDown={onKeyDown}
-          placeholder="Busca una herramienta o una acción…"
+          placeholder={tr('Busca una herramienta o una acción…')}
           spellCheck={false}
           autoComplete="off"
           role="combobox"
@@ -122,10 +123,10 @@ export default function CommandPalette({ open, onClose, tools, recent, favorites
           aria-controls={listId}
           aria-autocomplete="list"
           aria-activedescendant={items[active] ? `${listId}-${active}` : undefined}
-          aria-label="Buscar herramientas y acciones"
+          aria-label={tr('Buscar herramientas y acciones')}
         />
       </div>
-      <ul id={listId} role="listbox" className="palette-list" aria-label="Resultados">
+      <ul id={listId} role="listbox" className="palette-list" aria-label={tr('Resultados')}>
         {items.map((it, i) => {
           const header =
             it.group !== lastGroup ? (
@@ -156,19 +157,20 @@ export default function CommandPalette({ open, onClose, tools, recent, favorites
       </ul>
       {!items.length && (
         <div className="palette-empty" role="status">
-          Sin resultados para «{q.trim()}».
+          {tr('Sin resultados para «')}
+          {q.trim()}».
         </div>
       )}
       <div className="palette-foot">
         <span>
           <kbd>↑</kbd>
-          <kbd>↓</kbd> navegar
+          <kbd>↓</kbd> {tr('navegar')}
         </span>
         <span>
-          <kbd>Enter</kbd> abrir
+          <kbd>Enter</kbd> {tr('abrir')}
         </span>
         <span>
-          <kbd>Esc</kbd> cerrar
+          <kbd>Esc</kbd> {tr('cerrar')}
         </span>
       </div>
     </Modal>

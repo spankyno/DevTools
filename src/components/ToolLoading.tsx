@@ -2,6 +2,7 @@ import { RefreshCw } from 'lucide-react';
 import { forwardRef } from 'react';
 import type { ToolListing } from '../tools/types';
 import ToolHead from './ToolHead';
+import { tr } from '../i18n/core';
 
 type Props = {
   meta: ToolListing;
@@ -24,12 +25,12 @@ const ToolLoading = forwardRef<HTMLElement, Props>(function ToolLoading(
         <div className="hint" role="alert">
           {error}{' '}
           <button className="btn" onClick={onRetry}>
-            <RefreshCw size={14} /> Reintentar
+            <RefreshCw size={14} /> {tr('Reintentar')}
           </button>
         </div>
       ) : (
         <div className="hint" role="status">
-          Cargando herramienta…
+          {tr('Cargando herramienta…')}
         </div>
       )}
     </section>
