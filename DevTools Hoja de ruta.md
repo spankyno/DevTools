@@ -1,14 +1,22 @@
-# DevTools Toolbox – Hoja de ruta (revisión 8, fase A cerrada y fase B casi cerrada · v1.6.4)
+# DevTools Toolbox – Hoja de ruta (revisión 11: v1.7.0 implementada · inglés completo · Image to Base64 ampliado descartado · fase D descartada)
 
 Producción: https://devtools-dgh.pages.dev/
 
 La **fase 0 (saneamiento) está hecha** y la **fase A está cerrada** (las 9 herramientas pendientes, con el Certificate Inspector en v1.6.1). La **fase B está iniciada**: las definiciones diferidas (lo más urgente) están hechas y bajan la entrada de 544 a 327 kB. La fase 0 se verificó así: instalación limpia con `npm ci`, formato, tipos, pruebas y build, más recorridos en Chromium real (CSP, fuentes, Playground, Worker SQL, modo sin conexión). El detalle de cambios está en `CHANGELOG.md`.
 
+**Decisiones de la revisión 9 (alcance):**
+
+1. **Fase C reducida a una sola cosa: añadir el inglés** (el español sigue siendo el idioma base). Encadenado de herramientas, workspace en IndexedDB, lotes y enlaces compartibles **quedan fuera**: no se hacen.
+2. **Fase D (backend): no se hace.** Webhook Inspector y el proxy del API Tester quedan descartados.
+3. **Herramientas nuevas:** *Image to Base64* (ya existe una base, ver sección 6 bis) y un **compresor de imágenes simple**.
+4. **«Dividir la carga por categorías»:** la separación metadatos/lógica estaba hecha desde la v1.6.1 y, en la rev. 10, **`defs/` quedó reorganizado: un archivo por categoría** (✅ hecho y verificado, sección 6 bis-1).
+5. **Decisiones de la rev. 10:** el inglés cubre **todo** (interfaz, fichas, errores *y* el texto de los resultados de las herramientas); el idioma por defecto es **siempre español hasta que la persona elija**.
+
 ## 1. Punto de partida (medido, no supuesto)
 
 | Indicador | Valor |
 |---|---|
-| Versión / herramientas | 1.6.4 · 126 herramientas en 12 categorías |
+| Versión / herramientas | 1.7.0 · 126 herramientas en 12 categorías · español e inglés |
 | Pruebas | **694** unitarias/integración (24 archivos, ≈55 s; dos ejecuciones seguidas sin fallos) + **69 pruebas Playwright en Chromium 158 real** (carga diferida, Workers, accesibilidad axe-core, cero peticiones externas y los 15 paquetes sin conexión) que corren en el CI en los tres navegadores. Antes de la fase 0: 261 |
 | CI | GitHub Actions (formato, tipos, pruebas, build) + Dependabot |
 | Typecheck / build | Sin errores · build en ≈2 s |
@@ -48,7 +56,7 @@ Ejecutar los `curl` del README (sección «Publicar en Cloudflare Pages»): que 
 
 ### Brechas frente al catálogo (`AppFull.md`)
 
-Pendientes: Multi-tool, Batch Processing, Workspace, Webhook Inspector (fases C y D). Hechos desde la revisión 1: **Certificate Inspector (X.509)**, SQL real y derivados, SSH Key Inspector, Gzip/Brotli Inspector, Scientific Calculator, Cron Builder visual; el «Regex Generator» se sustituyó por la Regex Library.
+Descartados por decisión (rev. 9): Multi-tool, Batch Processing, Workspace y Webhook Inspector. Hechos desde la revisión 1: **Certificate Inspector (X.509)**, SQL real y derivados, SSH Key Inspector, Gzip/Brotli Inspector, Scientific Calculator, Cron Builder visual; el «Regex Generator» se sustituyó por la Regex Library.
 ## 3. Resumen de fases
 
 | Fase | Objetivo | Esfuerzo | Versión |
@@ -56,8 +64,8 @@ Pendientes: Multi-tool, Batch Processing, Workspace, Webhook Inspector (fases C 
 | 0 | Saneamiento | ✅ hecho | 1.4.1 |
 | A | Cerrar el catálogo (SQL real, certificados, gzip, calculadora) | ✅ hecha (9 de 9) | 1.5–1.6.1 |
 | B | Robustez y rendimiento (Workers, entrada ligera, pruebas en navegador) | 🟡 entrada ligera, Workers, Playwright, accesibilidad y paquetes offline hechos; falta confirmar Firefox/WebKit en el CI (≈ 1 día) | 1.6.1–1.6.4 |
-| C | Flujos de trabajo (encadenar herramientas, workspace, lotes, enlaces) | 2–3 semanas | 1.7 |
-| D | Backend opcional | Solo bajo demanda | — |
+| C | **Solo idiomas: inglés completo** (interfaz, fichas, muestras, errores y resultados; español por defecto hasta elegir) | ✅ **hecha** (rev. 11) | 1.7.0 |
+| D | ~~Backend opcional~~ **No se hace** | — | — |
 
 Las fases B y C pueden solaparse. La A es independiente de ambas.
 ## 4. Fase 0 – Saneamiento ✅ (v1.4.1)
@@ -142,25 +150,83 @@ Las fases B y C pueden solaparse. La A es independiente de ambas.
 |---|---|---|
 | **Ejecución en Workers** | ✅ v1.6.2 | Motores puros (`src/tools/engines/*.engine.ts`) + `callEngine` + Worker genérico: Worker nuevo por llamada, 10 s máx., «Cancelar», contención de fallos, fallback en proceso para las pruebas. Migrados: **Regex Tester** (ReDoS: se corta a los 10 s con la pestaña respondiendo), Code Formatter (Prettier), JS Minifier (Terser), SVG Optimizer (SVGO) y Text Diff. Verificado en Chromium real. Pendiente de esta línea: YAML (ya limitado a 400 niveles), JSON Schema, Markdown/Turndown (necesita DOM → no es candidato directo) y mover el motor SQL al mismo cliente | M |
 | **Tamaño por paquete en el modo sin conexión** | ✅ v1.6.4 | 15 paquetes elegibles en Ajustes con tamaño de descarga y de disco, estado en texto y un resumen de lo que hará «Aplicar»; archivos compartidos entre paquetes; los elegidos se vuelven a bajar solos tras una actualización. `build/offline-packages.ts` + mensajes `PACKAGES_STATUS`/`SET_PACKAGES` del service worker. Probado paquete a paquete sin conexión en Chromium | M |
-| **Definiciones diferidas** | ✅ v1.6.1 | Índice generado (`index.generated.ts`) + `loadTool` por archivo de `defs/`; entrada 544 → 327 kB; trozos en el precache del núcleo (offline intacto); cabecera común (`ToolHead`) sin saltos; precarga al pasar el ratón; reintento si falla. Pendiente de esta línea: medir con un visualizador qué más pesa en la entrada (React, lucide-react, marked) | M |
+| **Definiciones diferidas** (separar metadatos y lógica) | ✅ v1.6.1 · ✅ **por categoría desde la rev. 10** (ver 6 bis-1) | Índice generado (`index.generated.ts`) + `loadTool` por archivo de `defs/`; entrada 544 → 327 kB; trozos en el precache del núcleo (offline intacto); cabecera común (`ToolHead`) sin saltos; precarga al pasar el ratón; reintento si falla. Pendiente de esta línea: medir con un visualizador qué más pesa en la entrada (React, lucide-react, marked) | M |
 | **Pruebas en navegador real** | ✅ v1.6.3 (Chromium verificado) | Playwright (`@playwright/test`) con tres proyectos contra el build servido por `e2e/serve.mjs`, que aplica `public/_headers` (CSP incluida; `vite preview` no lo hace). Cada prueba falla ante una violación de CSP o una excepción de la página. 47 pruebas. En el CI, Chromium bloquea y Firefox/WebKit informan sin bloquear **hasta confirmar que pasan**. Quedan por portar los guiones de la fase 0 que aún no están: Playground con y sin red, aislamiento de los iframes y fallo cerrado del runner | M |
 | **Prueba de «cero peticiones externas»** | ✅ v1.6.3 | `e2e/privacy.spec.ts`: abre y ejecuta 12 herramientas de todas las familias y comprueba que ninguna petición (página, Workers, service worker) sale del propio origen. La CSP es una segunda barrera independiente | S |
 | Accesibilidad automática | `axe-core` en las pruebas de interfaz y Lighthouse CI (PWA, accesibilidad, rendimiento) | S–M |
 | Tamaño del modo offline | Mostrar en Ajustes cuánto ocupa cada paquete (TypeScript, SVGO, SQL…) y permitir fijar solo los que se quieren | M |
 
-## 7. Fase C – Flujos de trabajo (v1.7)
+## 6 bis. Rev. 9 – cargas por categoría y herramientas de imagen
 
-| Función | Enfoque | Esfuerzo |
+### 6 bis-1. «Dividir la carga por categorías: separar metadatos y lógica» → ¿está hecho?
+
+**La separación metadatos/lógica: sí, hecha (v1.6.1).** Comprobado en el código y en un build limpio de la 1.6.4:
+
+- `src/tools/index.generated.ts` (generado por `scripts/gen-index.mjs`, vigilado por prueba y por `npm run gen:index -- --check` en el CI) contiene solo lo necesario para *listar*: `id`, `name`, `desc`, `category`, `icon`, `order`, `sensitive` y `file`. Va en el trozo de entrada.
+- La lógica y todo lo demás (`sample`, `options`, `tip`, `hint`, `run`, `preview`…) está en `src/tools/defs/*.ts` y se carga con `loadTool(id)` al abrir la herramienta (`catalog.ts`, con `import.meta.glob`). `registry.ts` (la versión ansiosa) solo lo usan las pruebas y el generador; una prueba impide importarlo desde la interfaz.
+- Hay un segundo nivel: las librerías pesadas (Prettier, Terser, SVGO, SQLite, Ajv, marked, papaparse, qrcode…) se cargan dentro de `run` y/o en Workers, de modo que abrir una herramienta no las trae todas.
+
+**Medido en el build de la 1.6.4:** entrada **333,1 kB (106 kB gzip)**; trozos de definiciones de 16 a 31 kB (el mayor, `text`: 30,8 kB / 12,4 kB gzip; `web`: 26,9 kB; `dev-tools`, `json-xml-yaml`, `databases`, `dates`: ≈ 19–21 kB).
+
+**Reorganización por categoría: ✅ hecha en la rev. 10.** Antes la unidad de carga era el archivo de `defs/` pero los archivos no coincidían con las categorías (Codificación repartida en 3 archivos, HTML, CSS y JS en 2; `text` mezclaba 5 categorías y abrir cualquiera de sus 21 herramientas bajaba 30,8 kB). Ahora **1 archivo = 1 categoría**:
+
+| Archivo | Categoría | Herramientas |
 |---|---|---|
-| **Encadenar herramientas** («Multi-tool» reinterpretado) | Botón «Abrir resultado en…» que envía la salida a otra herramienta, apoyado en `detect.ts`. Después, cadenas guardadas (por ejemplo Base64 → JSON → Formatter). Más útil y mucho más barato que ejecutar varias conversiones a la vez | M, luego L |
-| **Workspace en IndexedDB** | Mover historial y snippets desde `localStorage` (síncrono, ≈5 MB), con copia de seguridad/restauración completa y ajustes por herramienta. Mantener la regla de no guardar contenido sensible | L |
-| **Procesamiento por lotes** | Varios archivos → resultado en ZIP con `fflate` (ya es dependencia) para las 5 herramientas con `fileInput` | M–L |
-| **Enlaces compartibles** | Entrada comprimida en el *hash* de la URL (nunca se envía al servidor), desactivado por defecto y bloqueado para herramientas sensibles | M |
-| Decisión pendiente: idiomas | La interfaz está solo en español, con nombres de herramienta en inglés. Si se busca público internacional, extraer cadenas antes de que el catálogo crezca más. Si no, dejarlo escrito como decisión | – |
+| `json-xml-yaml` | JSON, XML y YAML | 10 |
+| `encoding` | Codificación | 6 (+`html-entities`, `unicode`, `punycode`) |
+| `security` | Seguridad | 9 (+`password-strength`) |
+| `generators` | Generadores | 7 (+`lorem`, `random-number`) |
+| `text` | Texto | 15 |
+| `dates` | Fecha y hora | 10 |
+| `convert` | Conversión y cálculo | 11 |
+| `web` | HTML, CSS y JS | 16 (+`css-minify`, `selector-tester`, `specificity`) |
+| `network` | Red y HTTP | 12 |
+| `design` | Diseño | 10 |
+| `databases` | Bases de datos | 10 |
+| `dev-tools` | Git y desarrollo | 10 (+`gitignore`, `git-diff`) |
 
-## 8. Fase D – Backend (opcional)
+**Verificado:** mismos 126 ids en el mismo orden y metadatos idénticos al índice de la 1.6.4 (solo cambia `file`); `npm run gen:index -- --check`, Prettier, `tsc` y las **694 pruebas** en verde; prueba nueva (`catalog.test.ts`) que exige un archivo por categoría (comprobada con una mutación). **Medido (build real):** `text` 30,8 → 19,3 kB; trozo mayor ahora `web` (31 kB); entrada 333,15 → 333,20 kB. Efecto real modesto (como se anticipó: unos 10 kB por apertura), pero deja la unidad de carga alineada con la de traducción (sección 7).
 
-Se mantiene la recomendación anterior: no hacerla salvo demanda real. Webhook Inspector no tiene alternativa sin backend; un proxy abierto para el API Tester trae riesgo de abuso y privacidad. Si se hace: Cloudflare Worker, con límites de uso, sin guardar peticiones y con la privacidad documentada.
+**Una regresión que se coló y se cazó:** al reescribir los imports, `import type { SshKey }` pasó a `import { type SshKey }`; con `verbatimModuleSyntax` eso conserva el import y metía `ssh` y `x509` (≈ 25 kB) en el trozo de `security`. No lo vio ninguna prueba funcional: lo vio la prueba del build («archivos opcionales sin paquete») y el aviso `INEFFECTIVE_DYNAMIC_IMPORT` de Rollup. Regla: los imports de solo tipo siguen siendo `import type { … }`.
+
+Sigue pendiente de la fase B: medir con un visualizador qué más pesa en la entrada (React, lucide-react, marked).
+
+### 6 bis-2. Herramientas de imagen (rev. 11)
+
+- **Image to Base64 ampliado: descartado, no se hace.** `image-tool` («Image Base64 & Dimensions») queda como está.
+- **Compresor de imágenes simple:** **no se implementa en la 1.7.0** (la entrega se limita a la fase C). Sigue descrito en la rev. 9 (herramienta nueva `image-compress`, canvas, JPEG/WebP, redimensionado; prueba Playwright obligatoria por ser `browserOnly`) por si se retoma; **pendiente de decisión**.
+
+## 7. Fase C – Inglés completo ✅ (v1.7.0, rev. 11)
+
+**Decisiones aplicadas:** se traduce **todo**; el idioma por defecto es **siempre español hasta que la persona elija** (no se lee `navigator.language`); `defs/` por categoría (ya hecho). Quedan fuera, y no se hacen, encadenado, workspace, lotes y enlaces compartibles.
+
+**Cómo está resuelto**
+
+| Pieza | Solución |
+|---|---|
+| Texto | El español es la clave: `tr('texto')`, `tr('{0} elementos', n)`, `pl(n, 'uno', 'varios')`. Diccionario `src/i18n/en.ts` (**2.486 entradas**, 205 kB / **75 kB gzip**, trozo perezoso + paquete opcional sin conexión «Interfaz en inglés») |
+| Cuándo se fija | Al arrancar (`main.tsx` espera al idioma y luego importa `App`); cambiarlo en Ajustes **recarga la página**, así `tr()` es síncrona también en constantes de módulo. Entrada 333 → **223 kB** + `App` 112 kB (equivalente) |
+| Workers | `src/i18n/core.ts` (sin dependencias); la página pasa idioma y diccionario con cada trabajo (regex, Prettier, Terser, SVGO, diff, SQL). Un solo trozo `en` en el build |
+| Datos | Muestras de entrada, ejemplos DNS/Git, tipos de licencia y valores por defecto traducidos; *Meta Tags* y *README* aceptan claves en inglés y en español |
+| Fechas y números | `locale()` (`es-ES` / `en-US`) en vez de `'es-ES'` fijo |
+
+**Verificado (todo en este entorno):** `npm run check` completo — índice al día, Prettier, `tsc`, **705 pruebas** y build (presupuestos y clasificación de paquetes sin conexión incluidos). Pruebas nuevas: paridad estricta `tr()`/`pl()` ↔ diccionario y marcadores `{n}` (comprobada quitando una entrada a propósito); barrido de las 123 herramientas ejecutables en español e inglés (mismo estado, mismas líneas, nada sin traducir, fichas sin palabras españolas); interfaz completa en inglés con jsdom (arranque, filtro por categoría, abrir y ejecutar una herramienta, selector de idioma).
+
+**Lo que NO se ha podido verificar:** no hay navegador en este entorno, así que **el build no se ha probado en un navegador real** ni se ha ejecutado Playwright (ni hay prueba e2e en inglés). Conviene un recorrido manual en inglés (sobre todo el cambio de idioma con recarga, el modo sin conexión con el paquete `lang-en` y los Workers) antes de publicar.
+
+**Límites conocidos**
+- La calidad de la traducción es mía y no ha pasado por una persona nativa: revisar el tono de las ayudas largas.
+- Se detectaron cadenas sin envolver con cuatro técnicas distintas (palabras vacías, vocabulario, listas de frecuencia y volcado de resultados); lo que escapó a las cuatro seguirá en español. La prueba de barrido es una red, no una prueba de completitud.
+- No se traducen a propósito: datos de ejemplo (nombres propios, `ejemplo.es` de la biblioteca de regex, el certificado X.509 de prueba), palabras clave de búsqueda (son bilingües), `index.html` y el manifiesto (estáticos, en español), `README` (con una sección «Traducciones» para quien contribuya).
+- Una cadena nueva en el código obliga a añadir su entrada en `en.ts` (la prueba lo exige).
+
+## 8. Fase D – Backend: no se hace
+
+**Decisión de la rev. 9: no hacerla.** Se retiran del catálogo objetivo el **Webhook Inspector** (no tiene alternativa sin backend) y cualquier proxy abierto para el API Tester. Consecuencias que conviene dejar escritas:
+
+- El **API Tester** sigue llamando desde el navegador y seguirá limitado por CORS; mantener el aviso en su `hint`.
+- Se mantiene el principio «nada sale del navegador» (salvo el API Tester, por diseño), lo que simplifica la privacidad y el despliegue (solo estático, Cloudflare Pages).
+- Si algún día cambia la decisión, se reabre con el diseño anterior (Cloudflare Worker, límites de uso, sin guardar peticiones). No hay trabajo preparatorio pendiente.
 
 ## 9. Calendario orientativo (tiempo parcial)
 
@@ -171,7 +237,8 @@ Se mantiene la recomendación anterior: no hacerla salvo demanda real. Webhook I
 | 2 | Fase B: ✅ definiciones diferidas · ✅ envoltorio genérico de Workers |
 | 3–4 | Fase B: ✅ Playwright en el CI y accesibilidad (axe-core) · pendiente: confirmar Firefox/WebKit en el CI y quitar `continue-on-error` |
 | 5 | Fase B: ✅ tamaño por paquete en modo offline |
-| 6–8 | Fase C: encadenado, workspace, lotes, enlaces |
+| 6 | ~~v1.6.5: Image to Base64 ampliado + compresor~~ → ampliado descartado; compresor sin implementar (pendiente de decisión) |
+| 7+ | ✅ **v1.7.0 (fase C): inglés completo** (rev. 11) |
 
 Publicar cada herramienta al terminarla, no al final de la fase.
 
@@ -195,10 +262,13 @@ Publicar cada herramienta al terminarla, no al final de la fase.
 - **Versiones muy nuevas** (TypeScript 7, Vite 8, Vitest 5, marked 18): el CI y Dependabot agrupado mitigan, pero conviene revisar los PR de actualizaciones mayores.
 - **Hilo principal:** hasta la fase B, un documento enorme o un bucle infinito en el Playground siguen congelando la pestaña (el presupuesto de 6 s de las pruebas es una red de seguridad, no una garantía de fluidez: minificar 300 KB tarda ≈ 1 s).
 - **Privacidad del historial:** se guarda en claro en `localStorage` y el detector de secretos es heurístico (puede tener falsos negativos). Considerar «historial desactivado por defecto» o un aviso en el primer uso (hoy `recordHistory` es `true`).
-- **Alcance:** el catálogo está casi cerrado; el mayor riesgo pasa a ser el mantenimiento. Priorizar la B sobre más herramientas.
+- **Alcance:** el catálogo está casi cerrado y, con la rev. 9, el trabajo restante es corto (dos herramientas de imagen + inglés); el mayor riesgo es el mantenimiento. **Nuevo:** dos idiomas duplican el coste de cada cadena futura. Sin la prueba de paridad (sección 7) las traducciones se desincronizan en cuanto se añade una herramienta.
+- **Inglés a medias durante la transición:** al traducir por etapas habrá versiones con la interfaz en inglés y algunos informes aún en español. Mientras dure, el idioma por defecto es el español (lo decidido) y el inglés puede marcarse como «beta» en el selector.
 
 ## 12. Limitaciones de este análisis
 
 **Rev. 8:** las pruebas de navegador real (69) corren en **Chromium 158**; incluyen los 15 paquetes del modo sin conexión. **Firefox y Safari/WebKit siguen sin verificarse**: en este entorno solo pude obtener un Chromium (los navegadores de Playwright no se pueden descargar). Las pruebas están escritas y listadas para los tres (138 entre Firefox y WebKit) y el CI las ejecuta, pero hasta que aparezca el primer resultado en verde no se puede afirmar que pasen; es previsible que lo que más difiera sea `setOffline` con service worker y el comportamiento de los Workers de módulo. Los tiempos (primera ejecución 137–534 ms, segunda 17–32 ms; 2 s para liberar un Worker ocupado) son de este entorno, con pocos núcleos. La accesibilidad se verificó con axe-core, que **no sustituye** una revisión manual con lector de pantalla (orden de foco, anuncios dinámicos —p. ej. el resumen de «Aplicar» es `aria-live` pero no se ha escuchado—, gestión del foco al abrir y cerrar diálogos y el menú lateral). El tamaño de descarga de los paquetes es una **estimación** con Brotli nivel 9, no una medida de lo que sirve Cloudflare. No se ha probado la cuota de almacenamiento llena ni un navegador con la caché desalojada a mitad de una aplicación. El Certificate Inspector no se ha contrastado con certificados reales de CA públicas con SCT (los vectores son propios).
 
 Las pruebas unitarias y de integración corren en Node (y jsdom); las de navegador real están en `e2e/` (Playwright, ver `e2e/README.md`) y corren en el CI.
+
+**Rev. 9:** esta revisión solo ejecutó `npm ci` y `npm run build` sobre el ZIP de la 1.6.4 (índice al día, 126 herramientas, entrada 333,1 kB) para medir los trozos; **no se volvieron a ejecutar las 694 pruebas ni las de Playwright**. Los volúmenes de cadenas de la sección 7 son una estimación por patrones de texto (pueden fallar por exceso o por defecto) y no incluyen el texto de los resultados de las herramientas. Los esfuerzos de las secciones 6 bis y 7 son estimaciones, no medidas. La propuesta del compresor (límites, comportamiento del PNG y del GIF) está razonada pero **no implementada ni probada**.

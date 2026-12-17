@@ -27,8 +27,12 @@ Producción: <https://devtools-dgh.pages.dev/>
 4. Build output directory: `dist`
 5. Despliega. `public/_redirects` configura el fallback de la SPA y `public/_headers` las cabeceras de seguridad y de caché (ver [Seguridad y cabeceras](#seguridad-y-cabeceras)). La versión de Node se toma de `.nvmrc`.
 
-**Comprobación tras desplegar** (el comportamiento de Cloudflare con `_headers` no se puede probar en local):
+**Comprobación tras desplegar** (el comportamiento de Cloudflare con `_headers` y `_redirects` no se puede probar en local):
 ```bash
+curl -s https://devtools-dgh.pages.dev/about/ | grep -c "Acerca de DevTools"   # → 1 (la página propia, no el index.html de la SPA)
+curl -sI https://devtools-dgh.pages.dev/about | grep -i "^location"            # → /about/ (301)
+curl -s https://devtools-dgh.pages.dev/robots.txt | head -3                    # → User-agent / Allow / Disallow
+# CSP: el script-src debe incluir SOLO 'self', el origen del tracker, 'unsafe-eval' y 'wasm-unsafe-eval'
 curl -sI https://devtools-dgh.pages.dev/ | grep -i content-security-policy
 # → una política con script-src 'self' 'unsafe-eval' (sin 'unsafe-inline')
 curl -sI https://devtools-dgh.pages.dev/sandbox/run.htm | grep -i content-security-policy
@@ -39,8 +43,16 @@ curl -sI https://devtools-dgh.pages.dev/sw.js | grep -i cache-control   # → no
 ```
 Si `sandbox/run.htm` respondiera con una redirección (308) o con dos políticas, el JavaScript Playground no funcionaría (fallaría de forma visible, no insegura): revisa `public/_headers`.
 
+## Páginas del sitio, SEO y analítica
+El sitio tiene **tres páginas con URL real** (para poder indexarse; el resto de la navegación entre herramientas usa `#id`): la aplicación (`/`), **Acerca de** (`/about/`, scrollytelling con CSS `animation-timeline` y respaldo con `IntersectionObserver`) y **Privacidad y Licencia** (`/legal/`). Cada una es una entrada de Vite (`index.html`, `about/index.html`, `legal/index.html`) con su canónica, Open Graph, Twitter Cards y JSON-LD.
+- **Textos legales:** la política vive en `src/legal/PoliticaPrivacidad.md` (se convierte a HTML al compilar con `build/markdown-plugin.ts`) y la licencia es el `LICENSE` de la raíz; la página `/legal/` muestra ambos tal cual. Para actualizar un texto basta editar el archivo.
+- **Imagen social:** `public/og-image.png` (1200×630) y sus variantes `og-image-{480,768,1200}.webp` para la página «Acerca de».
+- **Analítica propia (sin cookies):** el `<script … tracker.js … async>` de cada HTML envía a un Worker de Cloudflare la IP, el navegador, la página y la fecha de la visita (detalle en `/legal/`). **Nunca** el contenido de las herramientas. La CSP (`public/_headers`) permite solo ese origen externo y `e2e/privacy.spec.ts` comprueba que usar las herramientas no genera más peticiones a él. Si cambias el origen, actualiza los tres HTML, `public/_headers` y los tests `build/seo.test.ts` y `build/headers.test.ts`.
+- **SEO técnico:** `public/robots.txt`, `public/sitemap.xml` (añade aquí cualquier página nueva), etiqueta de verificación de Google en `index.html`, bloque `<noscript>` rastreable y `theme-color` por esquema de color.
+- **Core Web Vitals:** las fuentes principales se precargan, el trozo de la aplicación se precarga desde el HTML (`build/preload-plugin.ts`: quita un salto de la cascada de carga), las animaciones solo usan `opacity` y `transform` (sin saltos de diseño) y la imagen reserva su tamaño con `width`/`height`. El script de analítica es `async`: no bloquea el pintado.
+
 ## Añadir herramientas
-Cada herramienta es un objeto `ToolDef` (ver `src/tools/types.ts`). Los archivos de `src/tools/defs/` exportan por defecto una herramienta o un array de ellas, y `src/tools/registry.ts` las descubre solas. La interfaz **no** carga esas definiciones al arrancar: usa un índice ligero generado (`src/tools/index.generated.ts`) y pide la definición al abrir la herramienta (`loadTool` en `src/tools/catalog.ts`). `npm run dev` y `npm run build` regeneran el índice solos; después de añadir o renombrar una herramienta, **incluye en el commit el índice regenerado** (`npm run gen:index`): una prueba y el CI fallan si está desactualizado. Para que sigan cargándose bajo demanda, la lógica pesada de una herramienta nueva va en `await import('../lib/…')` dentro de `run`. Si el cálculo puede tardar mucho o colgarse (regex del usuario, parsers, formateadores, diff), va a un **motor** (`src/tools/engines/<nombre>.engine.ts`, módulo puro sin DOM) que se ejecuta en un Worker con tiempo máximo de 10 s y botón «Cancelar»: añade el nombre a `EngineName` en `src/tools/lib/engineclient.ts`, marca la herramienta con `cancelable: true` y llama a `callEngine('<nombre>', job, ctx)` desde `run`. Los archivos se agrupan por tema (`text.ts`, `network.ts`, `databases.ts`, `json-xml-yaml.ts`, `web.ts`, `design.ts`…): añade la herramienta al archivo de su tema o crea uno nuevo; la categoría que se muestra la define la propia herramienta (`category`), no el archivo.
+Cada herramienta es un objeto `ToolDef` (ver `src/tools/types.ts`). Los archivos de `src/tools/defs/` exportan por defecto una herramienta o un array de ellas, y `src/tools/registry.ts` las descubre solas. La interfaz **no** carga esas definiciones al arrancar: usa un índice ligero generado (`src/tools/index.generated.ts`) y pide la definición al abrir la herramienta (`loadTool` en `src/tools/catalog.ts`). `npm run dev` y `npm run build` regeneran el índice solos; después de añadir o renombrar una herramienta, **incluye en el commit el índice regenerado** (`npm run gen:index`): una prueba y el CI fallan si está desactualizado. Para que sigan cargándose bajo demanda, la lógica pesada de una herramienta nueva va en `await import('../lib/…')` dentro de `run`. Si el cálculo puede tardar mucho o colgarse (regex del usuario, parsers, formateadores, diff), va a un **motor** (`src/tools/engines/<nombre>.engine.ts`, módulo puro sin DOM) que se ejecuta en un Worker con tiempo máximo de 10 s y botón «Cancelar»: añade el nombre a `EngineName` en `src/tools/lib/engineclient.ts`, marca la herramienta con `cancelable: true` y llama a `callEngine('<nombre>', job, ctx)` desde `run`. Hay **un archivo por categoría** (`text.ts`, `network.ts`, `databases.ts`, `json-xml-yaml.ts`, `web.ts`, `design.ts`, `encoding.ts`, `security.ts`, `generators.ts`, `dev-tools.ts`, `convert.ts`, `dates.ts`): añade la herramienta al archivo de su categoría (la que indica su `category`); una categoría nueva lleva su propio archivo. Una prueba (`catalog.test.ts`) falla si un archivo mezcla categorías o una categoría se reparte en varios, porque el archivo es la unidad de carga.
 
 ```ts
 // src/tools/defs/mi-herramienta.ts
@@ -90,6 +102,7 @@ Las pruebas de navegador real (`e2e/`, Playwright: carga diferida, modo sin cone
 
 ## Productividad
 - **Búsqueda rápida (Ctrl/⌘ + K):** encuentra cualquier herramienta o acción escribiendo («guid» → UUID, «terser» → JS Minifier). Funciona sin tildes y con sinónimos en español e inglés (`src/lib/keywords.ts`).
+- **Español e inglés:** el idioma se elige en Ajustes (por defecto español; al cambiarlo se recarga la página). El inglés cubre interfaz, herramientas, muestras, resultados y errores. Ver «Traducciones» más abajo.
 - **Atajos:** con el foco fuera de un campo de texto: `?` ayuda · `/` buscador · `F` favorita · `H` historial · `S` snippets · `C` copiar resultado · `E` exportar · `V` pegar y sugerir herramienta · `T` tema · `,` ajustes. Con `Ctrl/⌘ + Enter` se ejecuta la herramienta desde cualquier campo. La lista vive en `src/lib/hotkeys.ts` (`SHORTCUTS`) y es la misma que muestra la ayuda.
 - **Historial:** guarda entradas y opciones (no los resultados) de las últimas 100 ejecuciones, con filtro y borrado. Restaurar una entrada abre la herramienta con sus valores, sin ejecutarla.
 - **Snippets:** guarda entradas que uses a menudo con su nombre; se pueden renombrar, exportar a un archivo `.json` e importar en otro equipo.
@@ -115,8 +128,24 @@ La mayoría de operaciones se ejecutan localmente. El probador API contacta con 
 - **CSP estricta** en toda la app: sin scripts en línea ni de terceros (`script-src 'self' 'unsafe-eval' 'wasm-unsafe-eval'`), `object-src 'none'`, `base-uri 'self'`, `frame-ancestors 'none'`, fuentes solo propias. Más `nosniff`, `Referrer-Policy: no-referrer`, `Permissions-Policy` y `COOP`.
 - **`'unsafe-eval'`** está permitido por un único motivo: JSON Schema (Ajv) compila los esquemas con `new Function`. Si algún día se sustituye por un validador sin `eval`, se puede quitar. **`'wasm-unsafe-eval'`** permite compilar WebAssembly (SQLite) pero no evaluar texto como JavaScript.
 - **Motor SQL** (SQL Playground, SQL to JSON/CSV, Schema Viewer): SQLite compilado a WASM (`sql.js`) en un **Worker** nuevo por ejecución, con tiempo máximo (por defecto 5 s; pasado ese tiempo se cierra el Worker y la página sigue respondiendo). Cada ejecución usa una base de datos nueva en memoria que se descarta. Límites: 64 MB de memoria (`hard_heap_limit`), tope de tamaño de la base (`max_page_count`), 1.000 sentencias, 500.000 caracteres. `ATTACH`, `VACUUM INTO` y los `PRAGMA` que cambian esos límites están bloqueados (una prueba demostró que sin ello un script podía quitarlos). El WASM (≈ 690 kB) se descarga la primera vez que se usa y queda en la caché del service worker.
-- **`connect-src https:` y `localhost`**: el probador de API llama a la URL que escribas; es la única excepción a «nada sale del navegador». Las imágenes remotas (`img-src https:`) solo se cargan si tu propio HTML de la vista previa las incluye.
+- **`connect-src https:` y `localhost`**: el probador de API llama a la URL que escribas; es la única excepción a «nada sale del navegador» respecto al contenido que procesas. Aparte, el sitio mide las visitas con la analítica propia descrita arriba (y autorizada en la CSP). Las imágenes remotas (`img-src https:`) solo se cargan si tu propio HTML de la vista previa las incluye.
 - **JavaScript Playground** no usa `srcdoc` (heredaría la CSP de la página y no podría ejecutar código): carga `sandbox/run.htm` (sin red) o `sandbox/run-net.htm` (con red) en un iframe, cada una con su propia CSP y la directiva `sandbox allow-scripts` (origen opaco: sin acceso a la app, cookies ni almacenamiento), y recibe el código por `postMessage`. El aislamiento se da en la cabecera y no con el atributo `sandbox` del iframe porque Chromium no pasa por el service worker las navegaciones de un iframe con ese atributo (sin conexión no cargaría). Si la página no está aislada, se niega a ejecutar nada. En `npm run dev`/`preview` el plugin de `build/headers.ts` aplica esas mismas cabeceras. Los `.htm` llevan esa extensión a propósito: Cloudflare redirige los `.html` a su versión sin extensión y la redirección rompería la regla y el service worker.
 - **Caché:** `/assets/*` inmutable (nombres con huella) y `/sw.js` siempre revalidado.
 
-Licencia MIT.
+Licencia de uso **no comercial** (estilo MIT): ver [`LICENSE`](LICENSE), que también se publica en `/legal/`.
+
+## Traducciones
+
+El texto fuente está en **español** y es la clave del diccionario `src/i18n/en.ts` (español → inglés):
+
+```ts
+import { pl, tr } from '../i18n/core';
+tr('Texto en español');                        // es: igual · en: su traducción
+tr('Hay {0} elementos en {1}', n, nombre);     // marcadores {0}, {1}… (deben coincidir en ambos idiomas)
+pl(n, 'archivo', 'archivos');                  // singular/plural, sin número
+```
+
+- **Cualquier texto que vea la persona** (etiquetas, ayudas, errores, resultados, muestras) va dentro de `tr()`. **No** se traducen: `id`, `value`, `category`, `type`… ni las claves de lógica interna; las categorías y las vistas «Todas/Favoritos/Recientes» se traducen **solo al mostrarlas** (`tr(category)`).
+- Añade la traducción en `src/i18n/en.ts`. `npm test` falla si falta una entrada, si sobra, si cambian los marcadores `{n}` o si una ficha o un resultado queda en español en el barrido en inglés.
+- Las constantes de módulo pueden usar `tr()` (el idioma se fija antes de cargar la aplicación). Dentro de un Worker usa `../i18n/core` (nunca `../i18n`, que arrastraría el diccionario): la página le pasa el idioma y el diccionario con cada trabajo.
+- El comportamiento no depende del idioma: no compares nunca con un texto traducido (usa los `id`).

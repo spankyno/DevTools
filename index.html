@@ -1,1 +1,129 @@
-<!doctype html><html lang="es"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1.0"/><meta name="theme-color" content="#10131c"/><link rel="manifest" href="/manifest.webmanifest"/><link rel="icon" type="image/png" href="/icon-192.png"/><link rel="apple-touch-icon" href="/icon-192.png"/><meta name="description" content="Más de 100 utilidades para desarrolladores que funcionan en tu navegador, sin enviar tus datos: JSON, JWT, Base64, regex, hashes, SQL, CSS y más."/><link rel="canonical" href="https://devtools-dgh.pages.dev/"/><meta property="og:type" content="website"/><meta property="og:site_name" content="DevTools Toolbox"/><meta property="og:title" content="DevTools Toolbox"/><meta property="og:description" content="Más de 100 utilidades para desarrolladores que funcionan en tu navegador, sin enviar tus datos: JSON, JWT, Base64, regex, hashes, SQL, CSS y más."/><meta property="og:url" content="https://devtools-dgh.pages.dev/"/><meta property="og:image" content="https://devtools-dgh.pages.dev/icon-512.png"/><meta name="twitter:card" content="summary"/><title>DevTools Toolbox</title></head><body><div id="root"></div><script type="module" src="/src/main.tsx"></script></body></html>
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1.0" />
+    <title>DevTools Toolbox · 126 herramientas para desarrolladores, privadas y sin conexión</title>
+    <meta name="description" content="126 utilidades para desarrolladores que funcionan en tu navegador sin enviar tus datos: JSON, JWT, Base64, regex, hashes, SQL y más. Gratis y con modo sin conexión." />
+    <meta name="author" content="Aitor Sánchez Gutiérrez" />
+    <meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1" />
+    <link rel="canonical" href="https://devtools-dgh.pages.dev/" />
+    <meta name="google-site-verification" content="fK2gZcSYwHHPqDFWdIB5WD1eVONqa6kwIFqkRDRyX4g" />
+    <meta name="color-scheme" content="dark light" />
+    <meta name="theme-color" content="#10131c" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#f5f6fa" media="(prefers-color-scheme: light)" />
+    <style>
+      html { background: #10131c; }
+      @media (prefers-color-scheme: light) { html { background: #f5f6fa; } }
+    </style>
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="icon" type="image/png" href="/icon-192.png" />
+    <link rel="apple-touch-icon" href="/icon-192.png" />
+    <link rel="preload" href="/src/assets/fonts/dm-sans-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/src/assets/fonts/manrope-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
+
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="DevTools Toolbox" />
+    <meta property="og:locale" content="es_ES" />
+    <meta property="og:locale:alternate" content="en_US" />
+    <meta property="og:title" content="DevTools Toolbox · 126 herramientas para desarrolladores, privadas y sin conexión" />
+    <meta property="og:description" content="126 utilidades para desarrolladores que funcionan en tu navegador sin enviar tus datos: JSON, JWT, Base64, regex, hashes, SQL y más. Gratis y con modo sin conexión." />
+    <meta property="og:url" content="https://devtools-dgh.pages.dev/" />
+    <meta property="og:image" content="https://devtools-dgh.pages.dev/og-image.png" />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="DevTools Toolbox: más de 120 herramientas para desarrolladores que respetan tu privacidad" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="DevTools Toolbox · 126 herramientas para desarrolladores, privadas y sin conexión" />
+    <meta name="twitter:description" content="126 utilidades para desarrolladores que funcionan en tu navegador sin enviar tus datos: JSON, JWT, Base64, regex, hashes, SQL y más. Gratis y con modo sin conexión." />
+    <meta name="twitter:image" content="https://devtools-dgh.pages.dev/og-image.png" />
+    <meta name="twitter:image:alt" content="DevTools Toolbox: más de 120 herramientas para desarrolladores que respetan tu privacidad" />
+
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebSite",
+            "@id": "https://devtools-dgh.pages.dev/#website",
+            "url": "https://devtools-dgh.pages.dev/",
+            "name": "DevTools Toolbox",
+            "description": "126 utilidades para desarrolladores que funcionan en tu navegador sin enviar tus datos: JSON, JWT, Base64, regex, hashes, SQL y más. Gratis y con modo sin conexión.",
+            "inLanguage": [
+              "es",
+              "en"
+            ],
+            "author": {
+              "@id": "https://aitorsanchez.pages.dev/#person"
+            },
+            "publisher": {
+              "@id": "https://aitorsanchez.pages.dev/#person"
+            }
+          },
+          {
+            "@type": "SoftwareApplication",
+            "@id": "https://devtools-dgh.pages.dev/#app",
+            "name": "DevTools Toolbox",
+            "url": "https://devtools-dgh.pages.dev/",
+            "description": "126 utilidades para desarrolladores que funcionan en tu navegador sin enviar tus datos: JSON, JWT, Base64, regex, hashes, SQL y más. Gratis y con modo sin conexión.",
+            "applicationCategory": "DeveloperApplication",
+            "operatingSystem": "Any (navegador web)",
+            "browserRequirements": "Requiere JavaScript",
+            "inLanguage": [
+              "es",
+              "en"
+            ],
+            "isAccessibleForFree": true,
+            "offers": {
+              "@type": "Offer",
+              "price": "0",
+              "priceCurrency": "EUR"
+            },
+            "image": "https://devtools-dgh.pages.dev/og-image.png",
+            "license": "https://devtools-dgh.pages.dev/legal/#licencia",
+            "featureList": [
+              "Más de 120 herramientas para desarrolladores",
+              "Procesado local en el navegador",
+              "Modo sin conexión (PWA)",
+              "Paleta de comandos",
+              "Tema claro y oscuro",
+              "Español e inglés"
+            ],
+            "author": {
+              "@id": "https://aitorsanchez.pages.dev/#person"
+            }
+          },
+          {
+            "@type": "Person",
+            "@id": "https://aitorsanchez.pages.dev/#person",
+            "name": "Aitor Sánchez Gutiérrez",
+            "url": "https://aitorsanchez.pages.dev",
+            "sameAs": [
+              "https://aitorhub.vercel.app/"
+            ],
+            "contactPoint": {
+              "@type": "ContactPoint",
+              "contactType": "contacto",
+              "url": "https://aitorsanchez.pages.dev/contacto"
+            }
+          }
+        ]
+      }
+    </script>
+    <script src="https://aitors-hub-dashboard.asanchezgu.workers.dev/tracker.js"
+        data-app="dev-tools"
+        data-key="ak_2e376285ac3c452e9c815d3d305dd246"
+        async>
+</script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <noscript>
+      <h1>DevTools Toolbox</h1>
+      <p>126 utilidades para desarrolladores que funcionan en tu navegador sin enviar tus datos: JSON, JWT, Base64, regex, hashes, SQL, CSS y más. Necesita JavaScript para funcionar.</p>
+      <p>Autor: Aitor Sánchez Gutiérrez. <a href="/about/">Acerca de</a> · <a href="https://aitorsanchez.pages.dev/">Blog</a> · <a href="https://aitorsanchez.pages.dev/contacto/">Contacto</a> · <a href="/legal/">Privacidad y Licencia</a></p>
+    </noscript>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

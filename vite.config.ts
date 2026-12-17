@@ -3,16 +3,22 @@ import react from '@vitejs/plugin-react';
 import { readFileSync } from 'node:fs';
 import { swPlugin } from './build/sw-plugin.ts';
 import { sandboxHeadersPlugin } from './build/headers.ts';
+import { markdownPlugin } from './build/markdown-plugin.ts';
+import { preloadAppPlugin } from './build/preload-plugin.ts';
 
 const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as { version: string };
 
 export default defineConfig({
-  plugins: [react(), swPlugin(), sandboxHeadersPlugin()],
+  plugins: [markdownPlugin(), react(), preloadAppPlugin(), swPlugin(), sandboxHeadersPlugin()],
   base: './',
   define: { __APP_VERSION__: JSON.stringify(pkg.version) },
   // Las librerías pesadas (Prettier/TypeScript, SVGO, Terser…) son trozos diferidos: solo se descargan al usarlas.
   // El aviso se sube a 1 MB para no tapar un crecimiento real del trozo de entrada (hoy ≈ 520 kB; hay un presupuesto en build/integration.test.ts).
-  build: { chunkSizeWarningLimit: 1000 },
+  build: {
+    chunkSizeWarningLimit: 1000,
+    // Tres páginas: la aplicación y dos páginas estáticas (Acerca de, Privacidad y Licencia). Cada una con su URL real (/about/, /legal/) para poder indexarse.
+    rollupOptions: { input: { main: 'index.html', about: 'about/index.html', legal: 'legal/index.html' } },
+  },
   // Workers como módulos ES (el del motor SQL importa sql.js y su WASM).
   worker: {
     format: 'es',

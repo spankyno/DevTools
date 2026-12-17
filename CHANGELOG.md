@@ -1,5 +1,56 @@
 # Cambios
 
+## 1.8.2 — Dependencias
+- `npm audit`: 3 avisos moderados (`css-what` vía `svgo`) → 0, con `overrides` de `css-what` ^8.1.0 (ver SECURITY.md). El CI audita las dependencias de producción (`--audit-level=high`).
+
+## 1.8.1 — Revisión de seguridad
+- **API Request Tester:** solo `http(s)`, tiempo máximo de 15 s, respuesta limitada a 2 MB (se cancela la descarga), sin credenciales, sin `Referer` y sin caché. Pruebas nuevas.
+- **Cabeceras:** `Strict-Transport-Security`, `Cross-Origin-Resource-Policy: same-origin` (solo las imágenes OG son `cross-origin`), `X-Permitted-Cross-Domain-Policies` y `Permissions-Policy` ampliada.
+- **`/.well-known/security.txt`** (RFC 9116, caduca el 2027-06-30: la prueba fallará a partir de entonces para recordar renovarlo) y **`SECURITY.md`** con el modelo de amenazas, el riesgo del script de analítica y la guía de endurecimiento del Worker.
+
+## 1.8.0 — Acerca de, Privacidad y Licencia, pie de página y SEO
+
+### Páginas nuevas
+- **`/about/` — Acerca de:** stack tecnológico, características, privacidad, autor y contacto. Scrollytelling con CSS nativo (`animation-timeline: scroll()/view()`): capítulos con columna `sticky`, tarjetas que se atenúan al entrar y salir, parallax sutil en la portada y en los resplandores, barra de progreso de lectura y un hilo vertical que se rellena a medida que se avanza por el stack. Solo anima `opacity` y `transform`. **Respaldo** con `IntersectionObserver` si el navegador no soporta `animation-timeline`, y todo queda visible y quieto con «reducir movimiento». Traducida al inglés.
+- **`/legal/` — Privacidad y Licencia:** publica `src/legal/PoliticaPrivacidad.md` (convertida a HTML al compilar; `marked` no llega al navegador) y el `LICENSE` de la raíz.
+- **Imagen Open Graph** (`og-image.png`, 1200×630) en Open Graph y Twitter Cards (`summary_large_image`) de las tres páginas y, adaptada con `srcset` (480/768/1200 px en WebP), en «Acerca de».
+- **Pie de página común** (`SiteFooter`): Acerca de · Blog · Aitor Hub · Contacto · Privacidad y Licencia + copyright. Sustituye al pie anterior de la aplicación.
+- **Licencia:** el `LICENSE` pasa a ser la licencia de uso no comercial (antes MIT).
+
+### Analítica propia, privacidad y CSP
+- Script `tracker.js` (Worker de Cloudflare) en las tres páginas, con `async`. La CSP añade **únicamente** ese origen a `script-src`; los scripts en línea siguen prohibidos.
+- Ajustes → Privacidad declara la medición de visitas y enlaza a la política. `e2e/privacy.spec.ts` ya no exige «cero peticiones externas», sino «solo el origen de la analítica y sin una petición por herramienta».
+
+### SEO y rendimiento
+- Título, descripción, canónica, `og:*`/`twitter:*`, `theme-color` por esquema, `robots`, `<noscript>` rastreable, **JSON-LD** (`WebSite`, `SoftwareApplication`, `Person`, `AboutPage`, `BreadcrumbList`), verificación de Google, `robots.txt` y `sitemap.xml`.
+- **LCP:** `modulepreload` del trozo de la aplicación desde el HTML (se quita un escalón de la cascada main → idioma → App) y precarga de las fuentes principales; fondo inicial según el esquema de color (sin destello blanco).
+
+### Service worker
+- Cada página HTML guarda y sirve su propio archivo sin conexión (antes toda navegación se trataba como `index.html` y habría pisado la app con «Acerca de»). Los trozos de `About`/`Legal` entran en el núcleo.
+
+### Pruebas (735 en total)
+- `build/seo.test.ts` (metadatos, JSON-LD, imagen, sitemap, CSP), `src/about/About.test.tsx`, `src/legal/Legal.test.tsx`, caso nuevo en `build/sw.test.ts` y comprobaciones de las tres páginas y del `modulepreload` en `build/integration.test.ts` (que ahora identifica la entrada principal por nombre).
+- **Pendiente de comprobar tras desplegar:** el comportamiento de `_redirects` y `_headers` en Cloudflare Pages (ver README) y las animaciones en navegador real: no hay navegador en el entorno de CI de esta fase.
+
+## 1.7.0 — Inglés completo + `defs/` por categoría
+
+### Idioma inglés (fase C)
+- **Selector de idioma en Ajustes** (Español / English). **Por defecto siempre español** hasta que la persona elija: no se lee el idioma del navegador. El idioma se guarda en los ajustes y cambiarlo recarga la página (así todos los textos son coherentes y `tr()` es síncrona incluso en constantes de módulo). `<html lang>` se actualiza.
+- **Se traduce todo lo que ve la persona:** interfaz, fichas de las 126 herramientas (nombre, descripción, opciones, ayudas), muestras de entrada, resultados, errores, avisos del validador HTML, motores en Workers (regex, Prettier, Terser, SVGO, diff y SQL), nombres de meses y días, fechas y números (`locale()`), referencias (HTTP, puertos, DNS, Git) y la lista de paquetes sin conexión.
+- **Cómo funciona:** el texto fuente sigue en español y es la clave: `tr('Texto en español')` o `tr('Hay {0} elementos', n)`; `pl(n, 'archivo', 'archivos')` para plurales. El diccionario `src/i18n/en.ts` (≈ 2.500 entradas, 75 kB gzip) es un trozo perezoso que solo se descarga en inglés y es un paquete opcional del modo sin conexión («Interfaz en inglés»). `src/i18n/core.ts` (sin dependencias) se usa también dentro de los Workers, a los que la página pasa el idioma y el diccionario con cada trabajo.
+- **Entrada de la aplicación:** `main.tsx` fija el idioma antes de importar `App` (la entrada baja de 333 a 223 kB y `App` pasa a un trozo aparte de 112 kB; total equivalente).
+- **Analizadores bilingües:** *Meta Tags* y *README Generator* aceptan las claves en inglés (`title:`, `name:`…) además de las españolas (`titulo:`, `nombre:`).
+- **Pruebas nuevas** (705 en total): paridad estricta entre cada `tr()`/`pl()` del código, el índice, las categorías y los paquetes ↔ el diccionario (falla si falta o sobra una entrada, o si cambian los marcadores `{n}`); barrido de las 123 herramientas ejecutables en español e inglés (mismo estado, mismas líneas, nada sin traducir, fichas sin palabras españolas); y la interfaz completa en inglés con jsdom (arranque, filtro por categoría, abrir y ejecutar una herramienta, ajustes).
+- **Lecciones:** (1) un detector de «texto en español» por palabras vacías o por vocabulario se deja cadenas; lo que más rindió fue comparar con listas de frecuencia (`wordfreq`) y volcar los textos de todas las herramientas en inglés. (2) Un filtro para ignorar `Set.add('x')` también ignoraba la función local `add('…')` del validador HTML. (3) Los identificadores internos de vista («Todas», «Favoritos», «Recientes») y de categoría no se traducen: solo su etiqueta visible.
+
+### `defs/` reorganizado: un archivo por categoría
+
+Refactor sin cambios para el usuario: el catálogo es idéntico (126 herramientas, mismo orden, mismos metadatos; comprobado comparando el índice con el de la 1.6.4).
+- **11 herramientas cambian de archivo** para que cada archivo de `src/tools/defs/` contenga una sola categoría: `html-entities`, `unicode` y `punycode` → `encoding.ts`; `password-strength` → `security.ts`; `lorem` y `random-number` → `generators.ts`; `css-minify`, `selector-tester` y `specificity` → `web.ts`; `gitignore` y `git-diff` → `dev-tools.ts`. Los ayudantes que solo usaban se movieron con ellas; los compartidos se copiaron (sin duplicar `clamp`).
+- **Efecto medido (build real):** el trozo mayor, `text`, baja de 30,8 a 19,3 kB (12,4 → 7,8 kB gzip); el mayor pasa a ser `web` (31 kB). Entrada 333,1 → 333,2 kB (+0,05 kB, el nombre de archivo de cada ficha del índice).
+- **Prueba nueva** en `catalog.test.ts`: un archivo = una categoría y una categoría = un archivo (comprobada con una mutación).
+- **Lección:** al reescribir los imports, `import type { X }` pasó a `import { type X }`; con `verbatimModuleSyntax` eso **conserva** el import y metía `ssh` y `x509` (≈ 25 kB) en el trozo de `security`. Lo detectó la prueba del build (archivos sin paquete offline) y el aviso `INEFFECTIVE_DYNAMIC_IMPORT` de Rollup, no las pruebas funcionales. Los imports solo de tipo deben seguir siendo `import type { … }`.
+
 ## 1.6.4 — Fase B: paquetes del modo sin conexión (tamaño y elección)
 
 ### Qué ve el usuario
