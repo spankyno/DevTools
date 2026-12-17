@@ -38,14 +38,11 @@ jobs:
         run: npm run build
 
   # Pruebas en navegador real (Playwright) contra el build servido con las cabeceras de public/_headers.
-  # Chromium bloquea la integración. Firefox y WebKit informan pero NO bloquean hasta que se confirme que pasan en ellos
-  # (los Workers de módulo, import() dentro del Worker y el service worker se comportan distinto entre motores);
-  # cuando estén en verde, quitar `continue-on-error`.
+  # Los tres navegadores bloquean la integración (confirmados en verde el 17-12-2026).
   e2e:
     name: e2e (${{ matrix.browser }})
     runs-on: ubuntu-latest
     timeout-minutes: 25
-    continue-on-error: ${{ matrix.browser != 'chromium' }}
     strategy:
       fail-fast: false
       matrix:
