@@ -153,6 +153,7 @@ test.describe('cada paquete, guardado solo, deja sus herramientas funcionando si
     await page.keyboard.press('Escape');
     await context.setOffline(true);
     const p = await context.newPage();
+    await p.bringToFront();
     await p.goto('/#code-format');
     await expect(p.locator('section.workspace:not([aria-busy="true"]) .run-btn')).toBeVisible({ timeout: 20_000 });
     await p.getByLabel('Lenguaje').selectOption('typescript');

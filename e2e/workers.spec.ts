@@ -21,9 +21,16 @@ test.describe('Regex Tester: ReDoS contenido por el Worker', () => {
     const t0 = Date.now();
     const ui = await responsiveness(page, async () => {
       await runBtn(page).click();
-      await expect(cancelBtn(page)).toBeVisible({ timeout: 5000 });
-      await expect(result(page)).toContainText('superó el tiempo máximo (10 s)', { timeout: 25_000 });
+      // WebKit (JavaScriptCore) resuelve esta regex sin retroceso catastrófico y acaba con «Sin coincidencias.»:
+      // también es un resultado válido, lo que se prueba es que la pestaña no se congela.
+      await expect(result(page)).toContainText(/superó el tiempo máximo \(10 s\)|Sin coincidencias\./, { timeout: 25_000 });
     });
+    if ((await result(page).textContent())?.includes('Sin coincidencias.')) {
+      expect(ui.maxGap).toBeLessThan(400);
+      await expect(runBtn(page)).not.toContainText('Procesando');
+      await expect(cancelBtn(page)).toHaveCount(0);
+      return;
+    }
     const elapsed = Date.now() - t0;
     expect(elapsed).toBeGreaterThan(9000);
     expect(elapsed).toBeLessThan(15_000);
@@ -41,9 +48,21 @@ test.describe('Regex Tester: ReDoS contenido por el Worker', () => {
     const t0 = Date.now();
     const ui = await responsiveness(page, async () => {
       await runBtn(page).click();
-      await page.waitForTimeout(1200);
-      await cancelBtn(page).click();
-      await expect(result(page)).toHaveText('Ejecución cancelada.', { timeout: 3000 });
+      // Sin espera fija: en WebKit la regex puede terminar antes de 1,2 s y el botón «Cancelar» ya no existe.
+      // Se espera a lo primero que ocurra: botón visible (se cancela) o resultado final (nada que cancelar).
+      await expect
+        .poll(
+          async () => (await cancelBtn(page).count()) > 0 || ((await result(page).textContent()) ?? '').includes('Sin coincidencias.'),
+          { timeout: 5000 },
+        )
+        .toBe(true);
+      if ((await cancelBtn(page).count()) > 0) {
+        await page.waitForTimeout(300);
+        await cancelBtn(page).click();
+        await expect(result(page)).toHaveText('Ejecución cancelada.', { timeout: 3000 });
+      } else {
+        await expect(result(page)).toContainText('Sin coincidencias.');
+      }
     });
     expect(Date.now() - t0).toBeLessThan(4500);
     expect(ui.maxGap).toBeLessThan(400);

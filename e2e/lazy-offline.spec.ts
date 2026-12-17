@@ -43,6 +43,7 @@ test.describe('carga diferida y modo sin conexión', () => {
     await waitForPrecache(page);
     await context.setOffline(true);
     const p2 = await context.newPage();
+    await p2.bringToFront(); // en Firefox una pestaña en segundo plano estrangula los temporizadores del motor
     await p2.goto('/#js-minify');
     await expect(p2.locator('section.workspace:not([aria-busy="true"]) .run-btn')).toBeVisible({ timeout: 20_000 });
     await p2.locator('.run-btn').click();

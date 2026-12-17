@@ -88,11 +88,13 @@ export const workerStats = (page: Page) => page.evaluate(() => (window as unknow
 
 /** Espera a que el service worker haya guardado el núcleo (hay trozos de definiciones en la caché). */
 export async function waitForPrecache(page: Page) {
-  await page.evaluate(() => navigator.serviceWorker.ready);
+  // Sin `navigator.serviceWorker.ready`: en WebKit esa promesa a veces no se resuelve nunca y la prueba
+  // muere por timeout antes de comprobar nada. Se sondea el estado real: SW controlando + núcleo en caché.
   await expect
     .poll(
       () =>
         page.evaluate(async () => {
+          if (!navigator.serviceWorker.controller) return false;
           const out: string[] = [];
           for (const k of await caches.keys()) out.push(...(await (await caches.open(k)).keys()).map((r) => new URL(r.url).pathname));
           return ['/assets/text-', '/assets/web-', '/assets/security-', '/assets/engine.worker-', '/assets/regex.engine-'].every((p) =>
