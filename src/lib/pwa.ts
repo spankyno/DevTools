@@ -1,3 +1,4 @@
+import { tr } from '../i18n/core';
 // Cliente del service worker: registro, actualización controlada y precarga para uso sin conexión.
 export type PrecacheProgress = { done: number; total: number; failed: number };
 export type CacheStatus = { version: string; cached: number; total: number };
@@ -60,16 +61,16 @@ async function register(cb: Parameters<PwaApi['register']>[0]): Promise<boolean>
 function request<T>(msg: { type: string; [k: string]: unknown }, onProgress?: (p: PrecacheProgress) => void, timeoutMs = 0): Promise<T> {
   return new Promise<T>((resolve, reject) => {
     const target = navigator.serviceWorker?.controller;
-    if (!target) return reject(new Error('El modo sin conexión aún no está activo: recarga la página e inténtalo de nuevo.'));
+    if (!target) return reject(new Error(tr('El modo sin conexión aún no está activo: recarga la página e inténtalo de nuevo.')));
     const ch = new MessageChannel();
-    const timer = timeoutMs ? setTimeout(() => reject(new Error('El service worker no respondió.')), timeoutMs) : null;
+    const timer = timeoutMs ? setTimeout(() => reject(new Error(tr('El service worker no respondió.'))), timeoutMs) : null;
     ch.port1.onmessage = (e: MessageEvent) => {
       const d = e.data as { type: string; value?: unknown; message?: string } & Partial<PrecacheProgress>;
       if (d.type === 'progress') onProgress?.({ done: d.done ?? 0, total: d.total ?? 0, failed: d.failed ?? 0 });
       else {
         if (timer) clearTimeout(timer);
         if (d.type === 'result') resolve(d.value as T);
-        else reject(new Error(d.message ?? 'Error del service worker'));
+        else reject(new Error(d.message ?? tr('Error del service worker')));
       }
     };
     target.postMessage(msg, [ch.port2]);

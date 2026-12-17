@@ -1,12 +1,13 @@
 import type { Opts, ToolDef } from '../tools/types';
 import { dflt } from '../tools/lib/interop';
+import { tr } from '../i18n/core';
 
 export type ExportId = 'native' | 'json' | 'csv' | 'session';
 export type ExportItem = { id: ExportId; label: string; ext: string; mime: string };
 export const MAX_CSV_ROWS = 200_000;
 
 const LABELS: Record<string, string> = {
-  txt: 'Texto (.txt)',
+  txt: tr('Texto (.txt)'),
   html: 'HTML (.html)',
   json: 'JSON (.json)',
   svg: 'SVG (.svg)',
@@ -17,7 +18,7 @@ const LABELS: Record<string, string> = {
 export function nativeFormat(tool: ToolDef): ExportItem {
   const ext = tool.export?.ext ?? (tool.view === 'html' || tool.view === 'sandbox' ? 'html' : tool.view === 'tree' ? 'json' : 'txt');
   const mime = tool.export?.mime ?? (ext === 'html' ? 'text/html' : ext === 'json' ? 'application/json' : 'text/plain');
-  return { id: 'native', label: LABELS[ext] ?? `Archivo .${ext}`, ext, mime };
+  return { id: 'native', label: LABELS[ext] ?? tr('Archivo .{0}', ext), ext, mime };
 }
 
 export function parsedJson(output: string): object | undefined {
@@ -41,7 +42,7 @@ export function jsonRows(output: string): { fields: string[] | null; rows: unkno
     return { fields, rows: v.map((x) => fields.map((f) => cell((x as Record<string, unknown>)[f]))) };
   }
   if (v.every((x) => Array.isArray(x))) return { fields: null, rows: (v as unknown[][]).map((r) => r.map(cell)) };
-  if (v.every((x) => x === null || typeof x !== 'object')) return { fields: ['valor'], rows: v.map((x) => [cell(x)]) };
+  if (v.every((x) => x === null || typeof x !== 'object')) return { fields: [tr('valor')], rows: v.map((x) => [cell(x)]) };
   return null;
 }
 
@@ -49,15 +50,15 @@ export function exportItems(tool: ToolDef, output: string, sensitive: boolean): 
   const native = nativeFormat(tool);
   const items: ExportItem[] = [native];
   if (parsedJson(output) !== undefined && native.ext !== 'json')
-    items.push({ id: 'json', label: 'JSON formateado (.json)', ext: 'json', mime: 'application/json' });
+    items.push({ id: 'json', label: tr('JSON formateado (.json)'), ext: 'json', mime: 'application/json' });
   if (jsonRows(output)) items.push({ id: 'csv', label: 'CSV (.csv)', ext: 'csv', mime: 'text/csv' });
-  if (!sensitive) items.push({ id: 'session', label: 'Sesión completa (.json)', ext: 'json', mime: 'application/json' });
+  if (!sensitive) items.push({ id: 'session', label: tr('Sesión completa (.json)'), ext: 'json', mime: 'application/json' });
   return items;
 }
 
 export async function toCsv(output: string): Promise<string> {
   const t = jsonRows(output);
-  if (!t) throw new Error('El resultado no es una tabla que se pueda exportar a CSV.');
+  if (!t) throw new Error(tr('El resultado no es una tabla que se pueda exportar a CSV.'));
   const Papa = dflt<{ unparse: (d: unknown, o: unknown) => string }>(await import('papaparse'));
   // escapeFormulae: evita la inyección de fórmulas al abrir el CSV en Excel/Calc.
   return Papa.unparse(t.fields ? { fields: t.fields, data: t.rows } : t.rows, { newline: '\n', escapeFormulae: true });
@@ -74,7 +75,7 @@ export type ExportCtx = { tool: ToolDef; output: string; input: string; extra: s
 export async function buildExport(id: ExportId, c: ExportCtx): Promise<{ name: string; mime: string; text: string }> {
   const now = c.now ?? Date.now();
   const item = exportItems(c.tool, c.output, false).find((i) => i.id === id);
-  if (!item) throw new Error('Formato de exportación no disponible para este resultado.');
+  if (!item) throw new Error(tr('Formato de exportación no disponible para este resultado.'));
   const name = fileName(c.tool, item.ext, now);
   switch (id) {
     case 'native':

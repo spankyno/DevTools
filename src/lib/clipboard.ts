@@ -1,3 +1,4 @@
+import { tr } from '../i18n/core';
 export type ReadResult = { ok: true; text: string } | { ok: false; reason: 'unsupported' | 'denied' | 'empty' | 'error' };
 
 /** Lee el portapapeles SOLO cuando el usuario lo pide (el navegador además pide permiso). */
@@ -41,10 +42,10 @@ export async function writeClipboardText(text: string): Promise<boolean> {
 
 export type CopyKind = 'result' | 'markdown' | 'jsonString' | 'input';
 export const READ_MESSAGES: Record<Exclude<ReadResult, { ok: true }>['reason'], string> = {
-  unsupported: 'Tu navegador no permite leer el portapapeles desde aquí. Pega con Ctrl+V en el campo.',
-  denied: 'No hay permiso para leer el portapapeles. Pega con Ctrl+V en el campo o permite el acceso al sitio.',
-  empty: 'El portapapeles está vacío o no contiene texto.',
-  error: 'No se pudo leer el portapapeles.',
+  unsupported: tr('Tu navegador no permite leer el portapapeles desde aquí. Pega con Ctrl+V en el campo.'),
+  denied: tr('No hay permiso para leer el portapapeles. Pega con Ctrl+V en el campo o permite el acceso al sitio.'),
+  empty: tr('El portapapeles está vacío o no contiene texto.'),
+  error: tr('No se pudo leer el portapapeles.'),
 };
 
 export function codeLang(toolId: string): string {

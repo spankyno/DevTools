@@ -1,6 +1,7 @@
 import type { Opts } from '../tools/types';
 import { newId } from './storage';
 import { containsSecret } from './privacy';
+import { locale, tr } from '../i18n/core';
 
 export type HistoryEntry = { id: string; toolId: string; at: number; input: string; extra: string; opts: Opts };
 
@@ -43,7 +44,7 @@ export function summarize(e: Pick<HistoryEntry, 'input' | 'extra' | 'opts'>, max
     Object.entries(e.opts)
       .map(([k, v]) => `${k}=${String(v)}`)
       .join(', ') ||
-    '(sin entrada)';
+    tr('(sin entrada)');
   return text.length > max ? text.slice(0, max - 1) + '…' : text;
 }
 
@@ -65,10 +66,10 @@ export function groupByDay(list: HistoryEntry[], now = Date.now()): { label: str
     .map(([k, entries]) => ({
       label:
         k === today
-          ? 'Hoy'
+          ? tr('Hoy')
           : k === today - DAY
-            ? 'Ayer'
-            : new Intl.DateTimeFormat('es-ES', {
+            ? tr('Ayer')
+            : new Intl.DateTimeFormat(locale(), {
                 weekday: 'long',
                 day: 'numeric',
                 month: 'long',

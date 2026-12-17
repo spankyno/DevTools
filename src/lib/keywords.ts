@@ -1,3 +1,4 @@
+import { tr } from '../i18n/core';
 // Sinónimos (español e inglés) para que la búsqueda encuentre herramientas por lo que la gente escribe.
 export const KEYWORDS: Record<string, string> = {
   json: 'formatear embellecer validar minificar beautify pretty prettify lint json',
@@ -21,7 +22,8 @@ export const KEYWORDS: Record<string, string> = {
   hmac: 'firma signature mac',
   'password-strength': 'contrasena fortaleza seguridad entropia',
   'regex-library': 'regex expresion regular patron biblioteca ejemplos validar email ip uuid semver dni',
-  calculator: 'calculadora cientifica matematicas calcular seno coseno logaritmo raiz factorial potencia trigonometria expresion',
+  calculator:
+    'calculadora cientifica matematicas calcular seno coseno logaritmo raiz factorial potencia trigonometria expresion calculator scientific math sine cosine logarithm root power trigonometry',
   gzip: 'gz comprimir descomprimir zip deflate zlib brotli inflate crc compresion',
   x509: 'certificado certificate x509 pem tls ssl https ca cadena chain san caducidad expiracion huella fingerprint openssl letsencrypt crt cer',
   'ssh-key': 'ssh clave publica authorized_keys huella fingerprint openssh ed25519 rsa ecdsa github',
@@ -36,7 +38,7 @@ export const KEYWORDS: Record<string, string> = {
   barcode: 'codigo barras ean upc code128',
   'text-counter': 'contar palabras caracteres wordcount',
   'text-sorter': 'ordenar lineas sort',
-  dedupe: 'duplicados unicos repetidos uniq',
+  dedupe: 'duplicados unicos repetidos uniq duplicates unique repeated remove',
   'line-breaks': 'saltos linea crlf lf',
   whitespace: 'espacios trim limpiar',
   'text-reverser': 'invertir revertir',
@@ -107,7 +109,7 @@ export const KEYWORDS: Record<string, string> = {
   'css-filter': 'filtros blur sepia',
   favicon: 'icono ico pwa',
   sql: 'formatear embellecer consulta query',
-  'sql-play': 'consola sqlite ejecutar consulta query select insert base de datos wasm practicar join',
+  'sql-play': tr('consola sqlite ejecutar consulta query select insert base de datos wasm practicar join'),
   'sql-json': 'sql resultado consulta exportar convertir sqlite',
   'sql-csv': 'sql resultado consulta exportar convertir sqlite excel',
   'sql-schema': 'esquema ddl create table diagrama er mermaid relaciones claves foraneas indices columnas',

@@ -1,10 +1,11 @@
+import { locale } from '../i18n/core';
 import type { PackageInfo } from './pwa';
 
 /** 1 234 567 → «1,2 MB»; 340 000 → «340 kB». Decimales con coma. */
 export function formatBytes(n: number): string {
   if (n < 1000) return `${n} B`;
   if (n < 1_000_000) return `${Math.round(n / 1000)} kB`;
-  return `${(n / 1_000_000).toLocaleString('es', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} MB`;
+  return `${(n / 1_000_000).toLocaleString(locale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 })} MB`;
 }
 
 export type PkgState = 'saved' | 'partial' | 'none';

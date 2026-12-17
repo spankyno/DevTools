@@ -1,6 +1,7 @@
 import type { Opts } from '../tools/types';
 import { newId } from './storage';
 import { containsSecret } from './privacy';
+import { tr } from '../i18n/core';
 
 export type Snippet = {
   id: string;
@@ -94,16 +95,16 @@ export function parseSnippetsFile(
   known: (id: string) => boolean,
   isSensitive: (id: string) => boolean,
 ): ImportReport | { error: string } {
-  if (text.length > 10_000_000) return { error: 'El archivo es demasiado grande (máx. 10 MB).' };
+  if (text.length > 10_000_000) return { error: tr('El archivo es demasiado grande (máx. 10 MB).') };
   let data: unknown;
   try {
     data = JSON.parse(text);
   } catch {
-    return { error: 'El archivo no es un JSON válido.' };
+    return { error: tr('El archivo no es un JSON válido.') };
   }
   const file = data as { format?: unknown; snippets?: unknown } | null;
   if (!file || typeof file !== 'object' || file.format !== FILE_FORMAT || !Array.isArray(file.snippets))
-    return { error: 'No parece un archivo de snippets de DevTools Toolbox.' };
+    return { error: tr('No parece un archivo de snippets de DevTools Toolbox.') };
   const rep: ImportReport = { added: [], unknownTool: 0, sensitive: 0, secret: 0, invalid: 0, duplicates: 0, overLimit: 0 };
   const key = (s: Pick<Snippet, 'toolId' | 'name' | 'input' | 'extra'>) => JSON.stringify([s.toolId, s.name, s.input, s.extra]);
   const seen = new Set(existing.map(key));
