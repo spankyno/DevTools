@@ -72,9 +72,10 @@ test.describe('Regex Tester: ReDoS contenido por el Worker', () => {
     await setField(page, 0, '\\b\\w+@\\w+\\.\\w+\\b');
     await setField(page, 1, 'a ana@correo.es y luis@ejemplo.com');
     await runBtn(page).click();
-    const r = await resultText(page);
-    expect(r).toContain('2 coincidencia(s)');
-    expect(r).toContain('ana@correo.es');
+    // No resultText(): el resultado anterior («Ejecución cancelada.») ya no es el marcador, así que
+    // devolvería el texto viejo antes de que acabe la segunda ejecución (en Firefox el Worker tarda más en arrancar).
+    await expect(result(page)).toContainText('2 coincidencia(s)', { timeout: 15_000 });
+    await expect(result(page)).toContainText('ana@correo.es');
   });
 
   test('cada ejecución crea y cierra su propio Worker; cambiar de herramienta cierra el que siga en marcha', async ({ page }) => {

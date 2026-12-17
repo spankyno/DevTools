@@ -38,7 +38,12 @@ test.describe('carga diferida y modo sin conexión', () => {
   test('un motor con librería diferida no usado antes da un error claro sin conexión (y «Cancelar» no se queda colgado)', async ({
     page,
     context,
+    browserName,
   }) => {
+    // En Firefox, el «sin conexión» de Playwright no llega a las peticiones del service worker: el motor
+    // se descarga del servidor local pese a setOffline y la herramienta funciona, así que no hay error que ver.
+    // El comportamiento sin conexión real lo cubren Chromium y WebKit.
+    test.skip(browserName === 'firefox', 'setOffline no bloquea el fetch del service worker en Firefox (Playwright)');
     await page.goto('/');
     await waitForPrecache(page);
     await context.setOffline(true);

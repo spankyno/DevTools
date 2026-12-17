@@ -141,7 +141,9 @@ test.describe('cada paquete, guardado solo, deja sus herramientas funcionando si
   test('control: con solo YAML guardado, formatear TypeScript sin conexión da un mensaje claro que apunta a Ajustes', async ({
     page,
     context,
+    browserName,
   }) => {
+    test.skip(browserName === 'firefox', 'setOffline no bloquea el fetch del service worker en Firefox (Playwright)');
     test.setTimeout(90_000);
     await page.goto('/');
     await waitForPrecache(page);
