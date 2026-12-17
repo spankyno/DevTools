@@ -2,6 +2,7 @@ import type { ToolDef } from '../types';
 import { checkJson, describeJsonError, parseJson } from '../lib/json';
 import { assertShallow } from '../lib/depth';
 import { dflt } from '../lib/interop';
+import { pl, tr } from '../../i18n/core';
 
 // ───────────── json ─────────────
 function diff(a: unknown, b: unknown, path: string, out: string[]) {
@@ -22,55 +23,55 @@ function diff(a: unknown, b: unknown, path: string, out: string[]) {
       else if (i >= b.length) out.push(`- ${p}: ${show(a[i])}`);
       else diff(a[i], b[i], p, out);
     }
-  } else if (JSON.stringify(a) !== JSON.stringify(b)) out.push(`~ ${path || '(raíz)'}: ${show(a)} → ${show(b)}`);
+  } else if (JSON.stringify(a) !== JSON.stringify(b)) out.push(`~ ${path || tr('(raíz)')}: ${show(a)} → ${show(b)}`);
 }
 
 const tools0: ToolDef[] = [
   {
     id: 'json',
     name: 'JSON Formatter / Validator',
-    desc: 'Formatea, minifica y valida JSON con línea y columna.',
+    desc: tr('Formatea, minifica y valida JSON con línea y columna.'),
     category: 'JSON, XML y YAML',
     icon: '{}',
     order: 0,
-    sample: '{"nombre":"DevTools Toolbox","version":1,"activo":true,"etiquetas":["json","utilidades"]}',
+    sample: tr('{"nombre":"DevTools Toolbox","version":1,"activo":true,"etiquetas":["json","utilidades"]}'),
     options: [
       {
         id: 'mode',
-        label: 'Modo',
+        label: tr('Modo'),
         type: 'select',
         default: 'format',
         choices: [
-          { value: 'format', label: 'Formatear' },
-          { value: 'minify', label: 'Minificar' },
-          { value: 'validate', label: 'Solo validar' },
+          { value: 'format', label: tr('Formatear') },
+          { value: 'minify', label: tr('Minificar') },
+          { value: 'validate', label: tr('Solo validar') },
         ],
       },
       {
         id: 'indent',
-        label: 'Indentación',
+        label: tr('Indentación'),
         type: 'select',
         default: '2',
         choices: [
-          { value: '2', label: '2 espacios' },
-          { value: '4', label: '4 espacios' },
-          { value: 'tab', label: 'Tabulador' },
+          { value: '2', label: tr('2 espacios') },
+          { value: '4', label: tr('4 espacios') },
+          { value: 'tab', label: tr('Tabulador') },
         ],
       },
-      { id: 'sort', label: 'Ordenar claves', type: 'checkbox', default: false },
+      { id: 'sort', label: tr('Ordenar claves'), type: 'checkbox', default: false },
     ],
     run(input, _e, o) {
       if (o.mode === 'validate') {
-        if (!input.trim()) return 'Introduce un JSON.';
+        if (!input.trim()) return tr('Introduce un JSON.');
         const err = checkJson(input);
-        if (err) return '✗ JSON no válido\n\n' + describeJsonError(input, err);
+        if (err) return tr('✗ JSON no válido\n\n') + describeJsonError(input, err);
         const v = JSON.parse(input);
         const tipo = Array.isArray(v)
-          ? `array de ${v.length} elementos`
+          ? tr('array de {0} elementos', v.length)
           : v && typeof v === 'object'
-            ? `objeto con ${Object.keys(v).length} claves`
+            ? tr('objeto con {0} claves', Object.keys(v).length)
             : typeof v;
-        return `✓ JSON válido (${tipo})`;
+        return tr('✓ JSON válido ({0})', tipo);
       }
       let v = parseJson(input);
       if (o.sort) {
@@ -93,30 +94,30 @@ const tools0: ToolDef[] = [
   {
     id: 'json-viewer',
     name: 'JSON Viewer',
-    desc: 'Explora un JSON como árbol expandible.',
+    desc: tr('Explora un JSON como árbol expandible.'),
     category: 'JSON, XML y YAML',
     icon: '🌲',
     order: 1,
     view: 'tree',
-    sample: '{"usuario":{"id":7,"nombre":"Ana","roles":["admin","dev"]},"activo":true,"saldo":null}',
+    sample: tr('{"usuario":{"id":7,"nombre":"Ana","roles":["admin","dev"]},"activo":true,"saldo":null}'),
     run: (input) => JSON.stringify(parseJson(input)),
-    tip: 'Pulsa sobre una clave para expandir o contraer.',
+    tip: tr('Pulsa sobre una clave para expandir o contraer.'),
   },
   {
     id: 'json-diff',
     name: 'JSON Diff',
-    desc: 'Compara dos JSON y lista las diferencias por ruta.',
+    desc: tr('Compara dos JSON y lista las diferencias por ruta.'),
     category: 'JSON, XML y YAML',
     icon: '⇄',
-    sample: '{"nombre":"Aitor","version":1,"tags":["a","b"]}',
-    secondLabel: 'Segundo JSON',
-    secondSample: '{"nombre":"Aitor","version":2,"tags":["a"],"nuevo":true}',
+    sample: tr('{"nombre":"Aitor","version":1,"tags":["a","b"]}'),
+    secondLabel: tr('Segundo JSON'),
+    secondSample: tr('{"nombre":"Aitor","version":2,"tags":["a"],"nuevo":true}'),
     run(input, extra) {
       const out: string[] = [];
       diff(parseJson(input), parseJson(extra), '', out);
       return out.length
-        ? `${out.length} diferencia(s)\n(- solo en el primero · + solo en el segundo · ~ cambia)\n\n${out.join('\n')}`
-        : '✓ Los dos JSON son equivalentes.';
+        ? tr('{0} diferencia(s)\n(- solo en el primero · + solo en el segundo · ~ cambia)\n\n{1}', out.length, out.join('\n'))
+        : tr('✓ Los dos JSON son equivalentes.');
     },
   },
 ];
@@ -135,7 +136,7 @@ async function yamlDocs(input: string, sort = false, single = false) {
     if (e) {
       const pos = e.linePos?.[0];
       throw new Error(
-        `${pos ? `Línea ${pos.line}, columna ${pos.col}: ` : ''}${e.message.split('\n')[0].replace(/\s+at line \d+, column \d+:?$/, '')}`,
+        `${pos ? tr('Línea {0}, columna {1}: ', pos.line, pos.col) : ''}${e.message.split('\n')[0].replace(/\s+at line \d+, column \d+:?$/, '')}`,
       );
     }
   }
@@ -164,49 +165,49 @@ function esMsg(e: any): string {
   const p = e.params ?? {};
   switch (e.keyword) {
     case 'type':
-      return `debe ser de tipo ${p.type}`;
+      return tr('debe ser de tipo {0}', p.type);
     case 'required':
-      return `falta la propiedad «${p.missingProperty}»`;
+      return tr('falta la propiedad «{0}»', p.missingProperty);
     case 'additionalProperties':
-      return `propiedad no permitida «${p.additionalProperty}»`;
+      return tr('propiedad no permitida «{0}»', p.additionalProperty);
     case 'minimum':
-      return `debe ser ≥ ${p.limit}`;
+      return tr('debe ser ≥ {0}', p.limit);
     case 'maximum':
-      return `debe ser ≤ ${p.limit}`;
+      return tr('debe ser ≤ {0}', p.limit);
     case 'exclusiveMinimum':
-      return `debe ser > ${p.limit}`;
+      return tr('debe ser > {0}', p.limit);
     case 'exclusiveMaximum':
-      return `debe ser < ${p.limit}`;
+      return tr('debe ser < {0}', p.limit);
     case 'multipleOf':
-      return `debe ser múltiplo de ${p.multipleOf}`;
+      return tr('debe ser múltiplo de {0}', p.multipleOf);
     case 'minLength':
-      return `debe tener al menos ${p.limit} ${p.limit === 1 ? 'carácter' : 'caracteres'}`;
+      return tr('debe tener al menos {0} {1}', p.limit, p.limit === 1 ? tr('carácter') : tr('caracteres'));
     case 'maxLength':
-      return `debe tener como máximo ${p.limit} ${p.limit === 1 ? 'carácter' : 'caracteres'}`;
+      return tr('debe tener como máximo {0} {1}', p.limit, p.limit === 1 ? tr('carácter') : tr('caracteres'));
     case 'minItems':
-      return `debe tener al menos ${p.limit} ${p.limit === 1 ? 'elemento' : 'elementos'}`;
+      return tr('debe tener al menos {0} {1}', p.limit, p.limit === 1 ? tr('elemento') : tr('elementos'));
     case 'maxItems':
-      return `debe tener como máximo ${p.limit} ${p.limit === 1 ? 'elemento' : 'elementos'}`;
+      return tr('debe tener como máximo {0} {1}', p.limit, p.limit === 1 ? tr('elemento') : tr('elementos'));
     case 'uniqueItems':
-      return `las posiciones ${Math.min(p.i, p.j)} y ${Math.max(p.i, p.j)} están repetidas`;
+      return tr('las posiciones {0} y {1} están repetidas', Math.min(p.i, p.j), Math.max(p.i, p.j));
     case 'pattern':
-      return `no cumple el patrón ${p.pattern}`;
+      return tr('no cumple el patrón {0}', p.pattern);
     case 'format':
-      return `no tiene el formato «${p.format}»`;
+      return tr('no tiene el formato «{0}»', p.format);
     case 'enum':
-      return `debe ser uno de: ${(p.allowedValues as unknown[]).map((v) => JSON.stringify(v)).join(', ')}`;
+      return tr('debe ser uno de: {0}', (p.allowedValues as unknown[]).map((v) => JSON.stringify(v)).join(', '));
     case 'const':
-      return `debe ser igual a ${JSON.stringify(p.allowedValue)}`;
+      return tr('debe ser igual a {0}', JSON.stringify(p.allowedValue));
     case 'anyOf':
-      return 'no cumple ninguna de las alternativas permitidas';
+      return tr('no cumple ninguna de las alternativas permitidas');
     case 'oneOf':
       return p.passingSchemas
-        ? 'cumple más de una alternativa (debe cumplir solo una)'
-        : 'no cumple ninguna de las alternativas permitidas';
+        ? tr('cumple más de una alternativa (debe cumplir solo una)')
+        : tr('no cumple ninguna de las alternativas permitidas');
     case 'not':
-      return 'no debe cumplir el esquema prohibido';
+      return tr('no debe cumplir el esquema prohibido');
     case 'if':
-      return `no cumple la rama «${p.failingKeyword}» del condicional`;
+      return tr('no cumple la rama «{0}» del condicional', p.failingKeyword);
     default:
       return String(e.message);
   }
@@ -229,7 +230,7 @@ async function xmlLib() {
 async function xmlCheck(input: string) {
   const lib = await xmlLib();
   const v = lib.XMLValidator.validate(input);
-  if (v !== true) throw new Error(`Línea ${v.err.line}, columna ${v.err.col}: ${v.err.msg}`);
+  if (v !== true) throw new Error(tr('Línea {0}, columna {1}: {2}', v.err.line, v.err.col, v.err.msg));
   return lib;
 }
 
@@ -237,47 +238,48 @@ const tools1: ToolDef[] = [
   {
     id: 'yaml-format',
     name: 'YAML Formatter / Validator',
-    desc: 'Valida y formatea YAML (conserva comentarios, admite varios documentos).',
+    desc: tr('Valida y formatea YAML (conserva comentarios, admite varios documentos).'),
     category: 'JSON, XML y YAML',
     icon: 'yml',
-    sample:
+    sample: tr(
       '# configuración\nservidor:   {host: localhost, puerto: 8080}\nusuarios:\n- nombre: Ana\n  roles: [admin,dev]\n- nombre: Luis\n  roles: []\n',
+    ),
     options: [
       {
         id: 'mode',
-        label: 'Modo',
+        label: tr('Modo'),
         type: 'select',
         default: 'format',
         choices: [
-          { value: 'format', label: 'Formatear' },
-          { value: 'validate', label: 'Solo validar' },
+          { value: 'format', label: tr('Formatear') },
+          { value: 'validate', label: tr('Solo validar') },
         ],
       },
       {
         id: 'indent',
-        label: 'Indentación',
+        label: tr('Indentación'),
         type: 'select',
         default: '2',
         choices: [
-          { value: '2', label: '2 espacios' },
-          { value: '4', label: '4 espacios' },
+          { value: '2', label: tr('2 espacios') },
+          { value: '4', label: tr('4 espacios') },
         ],
       },
-      { id: 'sort', label: 'Ordenar claves', type: 'checkbox', default: false },
-      { id: 'single', label: 'Usar comillas simples', type: 'checkbox', default: false },
+      { id: 'sort', label: tr('Ordenar claves'), type: 'checkbox', default: false },
+      { id: 'single', label: tr('Usar comillas simples'), type: 'checkbox', default: false },
     ],
-    hint: 'La primera vez se descarga el analizador YAML. Todo se procesa en tu navegador.',
+    hint: tr('La primera vez se descarga el analizador YAML. Todo se procesa en tu navegador.'),
     async run(input, _e, o) {
-      if (!input.trim()) throw new Error('Introduce un YAML.');
+      if (!input.trim()) throw new Error(tr('Introduce un YAML.'));
       let parsed;
       try {
         parsed = await yamlDocs(input, Boolean(o.sort), Boolean(o.single));
       } catch (e) {
-        if (o.mode === 'validate') return '✗ YAML no válido\n\n' + (e as Error).message;
+        if (o.mode === 'validate') return tr('✗ YAML no válido\n\n') + (e as Error).message;
         throw e;
       }
       const { docs } = parsed;
-      if (o.mode === 'validate') return `✓ YAML válido (${docs.length} documento${docs.length === 1 ? '' : 's'})`;
+      if (o.mode === 'validate') return tr('✓ YAML válido ({0} {1})', docs.length, pl(docs.length, 'documento', 'documentos'));
       // Los documentos posteriores al primero ya traen su «---» al serializarse.
       return (
         docs
@@ -293,14 +295,14 @@ const tools1: ToolDef[] = [
   {
     id: 'yaml-json',
     name: 'YAML ↔ JSON',
-    desc: 'Convierte YAML a JSON y JSON a YAML (resuelve anclas y alias).',
+    desc: tr('Convierte YAML a JSON y JSON a YAML (resuelve anclas y alias).'),
     category: 'JSON, XML y YAML',
     icon: 'y↔j',
     sample: 'base: &base\n  timeout: 30\n  retries: 3\nprod:\n  <<: *base\n  host: example.com\n  tags: [a, b]\n',
     options: [
       {
         id: 'mode',
-        label: 'Dirección',
+        label: tr('Dirección'),
         type: 'select',
         default: 'y2j',
         choices: [
@@ -310,22 +312,24 @@ const tools1: ToolDef[] = [
       },
       {
         id: 'indent',
-        label: 'Indentación',
+        label: tr('Indentación'),
         type: 'select',
         default: '2',
         choices: [
-          { value: '2', label: '2 espacios' },
-          { value: '4', label: '4 espacios' },
+          { value: '2', label: tr('2 espacios') },
+          { value: '4', label: tr('4 espacios') },
         ],
       },
     ],
-    tip: 'Las anclas (&base), alias (*base) y claves de mezcla (<<) se resuelven al convertir a JSON. Varios documentos YAML (---) se devuelven como un array.',
+    tip: tr(
+      'Las anclas (&base), alias (*base) y claves de mezcla (<<) se resuelven al convertir a JSON. Varios documentos YAML (---) se devuelven como un array.',
+    ),
     async run(input, _e, o) {
       if (o.mode === 'j2y') {
         const Y = await import('yaml');
         return Y.stringify(parseJson(input), { indent: Number(o.indent) });
       }
-      if (!input.trim()) throw new Error('Introduce un YAML.');
+      if (!input.trim()) throw new Error(tr('Introduce un YAML.'));
       const { docs } = await yamlDocs(input);
       const values = docs.map((d) => d.toJS());
       return JSON.stringify(values.length === 1 ? values[0] : values, null, Number(o.indent));
@@ -334,40 +338,43 @@ const tools1: ToolDef[] = [
   {
     id: 'jsonpath',
     name: 'JSONPath Tester',
-    desc: 'Consulta un JSON con expresiones JSONPath y filtros.',
+    desc: tr('Consulta un JSON con expresiones JSONPath y filtros.'),
     category: 'JSON, XML y YAML',
     icon: '$.',
-    sample:
+    sample: tr(
       '{"tienda":{"libros":[{"titulo":"A","precio":8.5,"autor":"Ana"},{"titulo":"B","precio":12,"autor":"Luis"},{"titulo":"C","precio":5,"autor":"Ana"}]}}',
+    ),
     inputLabel: 'JSON',
-    secondLabel: 'Expresión JSONPath',
-    secondSample: '$.tienda.libros[?(@.precio < 10)].titulo',
+    secondLabel: tr('Expresión JSONPath'),
+    secondSample: tr('$.tienda.libros[?(@.precio < 10)].titulo'),
     options: [
       {
         id: 'out',
-        label: 'Mostrar',
+        label: tr('Mostrar'),
         type: 'select',
         default: 'values',
         choices: [
-          { value: 'values', label: 'Valores' },
-          { value: 'paths', label: 'Rutas' },
-          { value: 'both', label: 'Ruta = valor' },
+          { value: 'values', label: tr('Valores') },
+          { value: 'paths', label: tr('Rutas') },
+          { value: 'both', label: tr('Ruta = valor') },
         ],
       },
     ],
-    tip: 'Ejemplos: $..autor · $.tienda.libros[0] · $.tienda.libros[-1:] · $..libros[?(@.autor=="Ana")]. Los filtros se evalúan en modo seguro (sin ejecutar JavaScript arbitrario).',
+    tip: tr(
+      'Ejemplos: $..autor · $.tienda.libros[0] · $.tienda.libros[-1:] · $..libros[?(@.autor=="Ana")]. Los filtros se evalúan en modo seguro (sin ejecutar JavaScript arbitrario).',
+    ),
     async run(input, extra, o) {
       const path = extra.trim();
-      if (!path) throw new Error('Escribe una expresión JSONPath en el segundo campo.');
+      if (!path) throw new Error(tr('Escribe una expresión JSONPath en el segundo campo.'));
       const json = parseJson(input) as object;
       const { JSONPath } = await import('jsonpath-plus');
       let res: { path: string; value: unknown; pointer: string }[];
       try {
         res = JSONPath({ path, json, resultType: 'all', eval: 'safe', wrap: true }) as typeof res;
       } catch (e) {
-        throw new Error('Expresión no válida o no permitida: ' + (e as Error).message.replace(/^jsonPath:\s*/i, ''));
+        throw new Error(tr('Expresión no válida o no permitida: ') + (e as Error).message.replace(/^jsonPath:\s*/i, ''));
       }
-      if (!res?.length) return 'Sin resultados.';
+      if (!res?.length) return tr('Sin resultados.');
       const body =
         o.out === 'paths'
           ? res.map((r) => r.path).join('\n')
@@ -378,36 +385,39 @@ const tools1: ToolDef[] = [
                 null,
                 2,
               );
-      return `${res.length} resultado(s)\n\n${body}`;
+      return tr('{0} resultado(s)\n\n{1}', res.length, body);
     },
   },
   {
     id: 'json-schema',
     name: 'JSON Schema Validator',
-    desc: 'Valida un JSON contra un esquema (draft-07, 2019-09 y 2020-12).',
+    desc: tr('Valida un JSON contra un esquema (draft-07, 2019-09 y 2020-12).'),
     category: 'JSON, XML y YAML',
     icon: '{✓}',
-    sample: '{"nombre":"","edad":-3,"email":"no-es-email","extra":1}',
-    inputLabel: 'Datos (JSON)',
-    secondLabel: 'Esquema (JSON Schema)',
-    secondSample:
+    sample: tr('{"nombre":"","edad":-3,"email":"no-es-email","extra":1}'),
+    inputLabel: tr('Datos (JSON)'),
+    secondLabel: tr('Esquema (JSON Schema)'),
+    secondSample: tr(
       '{\n  "$schema": "http://json-schema.org/draft-07/schema#",\n  "type": "object",\n  "required": ["nombre", "edad", "email"],\n  "properties": {\n    "nombre": {"type": "string", "minLength": 1},\n    "edad": {"type": "integer", "minimum": 0},\n    "email": {"type": "string", "format": "email"}\n  },\n  "additionalProperties": false\n}',
+    ),
     options: [
       {
         id: 'draft',
-        label: 'Versión',
+        label: tr('Versión'),
         type: 'select',
         default: 'auto',
         choices: [
-          { value: 'auto', label: 'Automática (según $schema)' },
+          { value: 'auto', label: tr('Automática (según $schema)') },
           { value: '07', label: 'draft-07' },
           { value: '2019', label: '2019-09' },
           { value: '2020', label: '2020-12' },
         ],
       },
-      { id: 'formats', label: 'Validar formatos (email, uri, date…)', type: 'checkbox', default: true },
+      { id: 'formats', label: tr('Validar formatos (email, uri, date…)'), type: 'checkbox', default: true },
     ],
-    hint: 'Ajv compila el esquema generando código con new Function, así que no funcionaría en un sitio con una política CSP sin «unsafe-eval». No se descargan esquemas remotos ($ref externos).',
+    hint: tr(
+      'Ajv compila el esquema generando código con new Function, así que no funcionaría en un sitio con una política CSP sin «unsafe-eval». No se descargan esquemas remotos ($ref externos).',
+    ),
     async run(input, extra, o) {
       const data = parseJson(input),
         schema = parseJson(extra) as Record<string, unknown>;
@@ -426,36 +436,39 @@ const tools1: ToolDef[] = [
       try {
         validate = ajv.compile(schema);
       } catch (e) {
-        throw new Error('El esquema no es válido: ' + (e as Error).message);
+        throw new Error(tr('El esquema no es válido: ') + (e as Error).message);
       }
       if (validate(data))
-        return `✓ Los datos cumplen el esquema (${draft === '07' ? 'draft-07' : draft === '2019' ? '2019-09' : '2020-12'}).`;
+        return tr('✓ Los datos cumplen el esquema ({0}).', draft === '07' ? 'draft-07' : draft === '2019' ? '2019-09' : '2020-12');
       const errs = validate.errors as any[];
       return [
-        `✗ ${errs.length} error${errs.length === 1 ? '' : 'es'} de validación`,
+        tr('✗ {0} {1} de validación', errs.length, pl(errs.length, 'error', 'errores')),
         '',
-        ...errs.map((e) => `• ${e.instancePath || '(raíz)'}  ${esMsg(e)}`),
+        ...errs.map((e) => `• ${e.instancePath || tr('(raíz)')}  ${esMsg(e)}`),
       ].join('\n');
     },
   },
   {
     id: 'xml',
     name: 'XML ↔ JSON Converter',
-    desc: 'Convierte XML a JSON y JSON a XML (atributos, arrays y validación con línea/columna).',
+    desc: tr('Convierte XML a JSON y JSON a XML (atributos, arrays y validación con línea/columna).'),
     category: 'JSON, XML y YAML',
     icon: '<>',
-    sample:
+    sample: tr(
       '<biblioteca>\n  <libro id="1" idioma="es"><titulo>Don Quijote</titulo><precio>12.5</precio></libro>\n  <libro id="2"><titulo>La Celestina</titulo><precio>9</precio></libro>\n</biblioteca>',
+    ),
     options: [
-      { id: 'prefix', label: 'Prefijo de atributos', type: 'text', default: '@_' },
-      { id: 'types', label: 'Convertir números y booleanos', type: 'checkbox', default: false },
-      { id: 'arrays', label: 'Siempre arrays para elementos hijos', type: 'checkbox', default: false },
-      { id: 'decl', label: 'Incluir declaración <?xml?> (JSON→XML)', type: 'checkbox', default: true },
+      { id: 'prefix', label: tr('Prefijo de atributos'), type: 'text', default: '@_' },
+      { id: 'types', label: tr('Convertir números y booleanos'), type: 'checkbox', default: false },
+      { id: 'arrays', label: tr('Siempre arrays para elementos hijos'), type: 'checkbox', default: false },
+      { id: 'decl', label: tr('Incluir declaración <?xml?> (JSON→XML)'), type: 'checkbox', default: true },
     ],
-    tip: 'Detecta la dirección sola: si empieza por «<» convierte XML → JSON; si no, JSON → XML. Con «Convertir números» se pierden ceros a la izquierda (007 → 7).',
+    tip: tr(
+      'Detecta la dirección sola: si empieza por «<» convierte XML → JSON; si no, JSON → XML. Con «Convertir números» se pierden ceros a la izquierda (007 → 7).',
+    ),
     async run(input, _e, o) {
       const t = input.trim();
-      if (!t) throw new Error('Introduce XML o JSON.');
+      if (!t) throw new Error(tr('Introduce XML o JSON.'));
       const prefix = String(o.prefix) || '@_';
       if (t.startsWith('<')) {
         const lib = await xmlCheck(t);
@@ -490,47 +503,48 @@ const tools1: ToolDef[] = [
   {
     id: 'xml-format',
     name: 'XML Formatter / Validator',
-    desc: 'Valida, formatea y minifica XML conservando comentarios y el orden.',
+    desc: tr('Valida, formatea y minifica XML conservando comentarios y el orden.'),
     category: 'JSON, XML y YAML',
     icon: '</>',
-    sample:
+    sample: tr(
       '<?xml version="1.0"?><catalogo><!-- libros --><libro id="1"><titulo>Quijote</titulo><autor>Cervantes</autor></libro><libro id="2"/></catalogo>',
+    ),
     options: [
       {
         id: 'mode',
-        label: 'Modo',
+        label: tr('Modo'),
         type: 'select',
         default: 'format',
         choices: [
-          { value: 'format', label: 'Formatear' },
-          { value: 'minify', label: 'Minificar' },
-          { value: 'validate', label: 'Solo validar' },
+          { value: 'format', label: tr('Formatear') },
+          { value: 'minify', label: tr('Minificar') },
+          { value: 'validate', label: tr('Solo validar') },
         ],
       },
       {
         id: 'indent',
-        label: 'Indentación',
+        label: tr('Indentación'),
         type: 'select',
         default: '2',
         choices: [
-          { value: '2', label: '2 espacios' },
-          { value: '4', label: '4 espacios' },
-          { value: 'tab', label: 'Tabulador' },
+          { value: '2', label: tr('2 espacios') },
+          { value: '4', label: tr('4 espacios') },
+          { value: 'tab', label: tr('Tabulador') },
         ],
       },
-      { id: 'comments', label: 'Conservar comentarios', type: 'checkbox', default: true },
+      { id: 'comments', label: tr('Conservar comentarios'), type: 'checkbox', default: true },
     ],
-    tip: 'Los DOCTYPE no se conservan al formatear. El contenido de texto se recorta (se eliminan espacios sobrantes alrededor).',
+    tip: tr('Los DOCTYPE no se conservan al formatear. El contenido de texto se recorta (se eliminan espacios sobrantes alrededor).'),
     async run(input, _e, o) {
-      if (!input.trim()) throw new Error('Introduce un XML.');
+      if (!input.trim()) throw new Error(tr('Introduce un XML.'));
       let lib;
       try {
         lib = await xmlCheck(input);
       } catch (e) {
-        if (o.mode === 'validate') return '✗ XML no válido\n\n' + (e as Error).message;
+        if (o.mode === 'validate') return tr('✗ XML no válido\n\n') + (e as Error).message;
         throw e;
       }
-      if (o.mode === 'validate') return '✓ XML bien formado';
+      if (o.mode === 'validate') return tr('✓ XML bien formado');
       const parser = new lib.XMLParser({
         ignoreAttributes: false,
         preserveOrder: true,
@@ -564,34 +578,36 @@ const tools1: ToolDef[] = [
   {
     id: 'csv',
     name: 'CSV ↔ JSON Converter',
-    desc: 'Convierte CSV a JSON y JSON a CSV (detecta el separador, comillas y saltos de línea).',
+    desc: tr('Convierte CSV a JSON y JSON a CSV (detecta el separador, comillas y saltos de línea).'),
     category: 'JSON, XML y YAML',
     icon: '⇆',
-    sample: 'nombre,edad,ciudad\nAna,28,Madrid\nLuis,34,"Sevilla, Andalucía"',
+    sample: tr('nombre,edad,ciudad\nAna,28,Madrid\nLuis,34,"Sevilla, Andalucía"'),
     options: [
       {
         id: 'delim',
-        label: 'Separador',
+        label: tr('Separador'),
         type: 'select',
         default: 'auto',
         choices: [
-          { value: 'auto', label: 'Detectar' },
-          { value: ',', label: 'Coma ( , )' },
-          { value: ';', label: 'Punto y coma ( ; )' },
-          { value: '\t', label: 'Tabulador' },
-          { value: '|', label: 'Barra ( | )' },
+          { value: 'auto', label: tr('Detectar') },
+          { value: ',', label: tr('Coma ( , )') },
+          { value: ';', label: tr('Punto y coma ( ; )') },
+          { value: '\t', label: tr('Tabulador') },
+          { value: '|', label: tr('Barra ( | )') },
         ],
       },
-      { id: 'header', label: 'Primera fila = cabecera', type: 'checkbox', default: true },
-      { id: 'types', label: 'Convertir números y booleanos', type: 'checkbox', default: true },
-      { id: 'crlf', label: 'Saltos CRLF (JSON→CSV)', type: 'checkbox', default: false },
-      { id: 'quoteAll', label: 'Entrecomillar todo (JSON→CSV)', type: 'checkbox', default: false },
-      { id: 'formula', label: 'Proteger fórmulas de Excel (JSON→CSV)', type: 'checkbox', default: false },
+      { id: 'header', label: tr('Primera fila = cabecera'), type: 'checkbox', default: true },
+      { id: 'types', label: tr('Convertir números y booleanos'), type: 'checkbox', default: true },
+      { id: 'crlf', label: tr('Saltos CRLF (JSON→CSV)'), type: 'checkbox', default: false },
+      { id: 'quoteAll', label: tr('Entrecomillar todo (JSON→CSV)'), type: 'checkbox', default: false },
+      { id: 'formula', label: tr('Proteger fórmulas de Excel (JSON→CSV)'), type: 'checkbox', default: false },
     ],
-    tip: 'Detecta la dirección sola: si empieza por [ o { convierte JSON → CSV. Con «Convertir números» se pierden ceros a la izquierda (007 → 7). «Proteger fórmulas» antepone una comilla a valores que empiezan por = + - @ para evitar inyección de fórmulas.',
+    tip: tr(
+      'Detecta la dirección sola: si empieza por [ o { convierte JSON → CSV. Con «Convertir números» se pierden ceros a la izquierda (007 → 7). «Proteger fórmulas» antepone una comilla a valores que empiezan por = + - @ para evitar inyección de fórmulas.',
+    ),
     async run(input, _e, o) {
       const t = input.replace(/^\uFEFF/, '');
-      if (!t.trim()) throw new Error('Introduce datos.');
+      if (!t.trim()) throw new Error(tr('Introduce datos.'));
       const Papa = dflt<any>(await import('papaparse'));
       const delim = o.delim === 'auto' ? '' : String(o.delim);
       if (/^\s*[[{]/.test(t)) {
@@ -610,14 +626,14 @@ const tools1: ToolDef[] = [
             opts,
           );
         if (rows.some((r) => r === null || typeof r !== 'object' || Array.isArray(r)))
-          throw new Error('El JSON debe ser un objeto, un array de objetos o un array de arrays.');
+          throw new Error(tr('El JSON debe ser un objeto, un array de objetos o un array de arrays.'));
         const objs = rows as Record<string, unknown>[];
         const fields = [...new Set(objs.flatMap((r) => Object.keys(r)))];
         return Papa.unparse({ fields, data: objs.map((r) => fields.map((k) => cell(r[k]))) }, opts);
       }
       const res = Papa.parse(t, { header: Boolean(o.header), dynamicTyping: Boolean(o.types), skipEmptyLines: 'greedy', delimiter: delim });
       const q = (res.errors as any[]).find((e) => e.type === 'Quotes');
-      if (q) throw new Error(`CSV no válido (fila ${(q.row ?? 0) + 1}): comillas sin cerrar o mal escapadas.`);
+      if (q) throw new Error(tr('CSV no válido (fila {0}): comillas sin cerrar o mal escapadas.', (q.row ?? 0) + 1));
       return JSON.stringify(res.data, null, 2);
     },
   },

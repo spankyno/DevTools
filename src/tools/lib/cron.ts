@@ -1,20 +1,21 @@
+import { tr } from '../../i18n/core';
 const MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
 const DOWS = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
 const MES_ES = [
-  'enero',
-  'febrero',
-  'marzo',
-  'abril',
-  'mayo',
-  'junio',
-  'julio',
-  'agosto',
-  'septiembre',
-  'octubre',
-  'noviembre',
-  'diciembre',
+  tr('enero'),
+  tr('febrero'),
+  tr('marzo'),
+  tr('abril'),
+  tr('mayo'),
+  tr('junio'),
+  tr('julio'),
+  tr('agosto'),
+  tr('septiembre'),
+  tr('octubre'),
+  tr('noviembre'),
+  tr('diciembre'),
 ];
-const DIA_ES = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+const DIA_ES = [tr('domingo'), tr('lunes'), tr('martes'), tr('miércoles'), tr('jueves'), tr('viernes'), tr('sábado')];
 
 const ALIASES: Record<string, string> = {
   '@yearly': '0 0 1 1 *',
@@ -44,15 +45,15 @@ function parseField(raw: string, min: number, max: number, names: string[] | nul
       const i = names.indexOf(t.toUpperCase());
       if (i !== -1) return i + nameBase;
     }
-    if (!/^\d+$/.test(t)) throw new Error(`Valor no válido en ${label}: «${t}»`);
+    if (!/^\d+$/.test(t)) throw new Error(tr('Valor no válido en {0}: «{1}»', label, t));
     return Number(t);
   };
   for (const part of raw.replace('?', '*').split(',')) {
-    if (!part) throw new Error(`Lista vacía en ${label}`);
+    if (!part) throw new Error(tr('Lista vacía en {0}', label));
     const [range, stepStr, extra] = part.split('/');
-    if (extra !== undefined) throw new Error(`Demasiadas «/» en ${label}: «${part}»`);
+    if (extra !== undefined) throw new Error(tr('Demasiadas «/» en {0}: «{1}»', label, part));
     const step = stepStr === undefined ? 1 : val(stepStr);
-    if (step < 1) throw new Error(`El paso en ${label} debe ser 1 o mayor`);
+    if (step < 1) throw new Error(tr('El paso en {0} debe ser 1 o mayor', label));
     let lo: number, hi: number;
     if (range === '*') {
       lo = min;
@@ -65,7 +66,7 @@ function parseField(raw: string, min: number, max: number, names: string[] | nul
       lo = val(range);
       hi = stepStr === undefined ? lo : max;
     }
-    if (lo < min || hi > max || lo > hi) throw new Error(`Fuera de rango en ${label}: «${part}» (permitido ${min}-${max})`);
+    if (lo < min || hi > max || lo > hi) throw new Error(tr('Fuera de rango en {0}: «{1}» (permitido {2}-{3})', label, part, min, max));
     for (let v = lo; v <= hi; v += step) set.add(v);
   }
   return [...set].sort((a, b) => a - b);
@@ -75,13 +76,13 @@ export function parseCron(expr: string): CronSpec {
   const e = expr.trim();
   const full = ALIASES[e.toLowerCase()] ?? e;
   const f = full.split(/\s+/);
-  if (f.length !== 5) throw new Error('Una expresión cron estándar tiene 5 campos: minuto hora día-mes mes día-semana.');
-  const dows = parseField(f[4], 0, 7, DOWS, 0, 'día de la semana').map((d) => d % 7);
+  if (f.length !== 5) throw new Error(tr('Una expresión cron estándar tiene 5 campos: minuto hora día-mes mes día-semana.'));
+  const dows = parseField(f[4], 0, 7, DOWS, 0, tr('día de la semana')).map((d) => d % 7);
   return {
     raw: f,
-    minutes: parseField(f[0], 0, 59, null, 0, 'minuto'),
-    hours: parseField(f[1], 0, 23, null, 0, 'hora'),
-    days: parseField(f[2], 1, 31, null, 0, 'día del mes'),
+    minutes: parseField(f[0], 0, 59, null, 0, tr('minuto')),
+    hours: parseField(f[1], 0, 23, null, 0, tr('hora')),
+    days: parseField(f[2], 1, 31, null, 0, tr('día del mes')),
     months: parseField(f[3], 1, 12, MONTHS, 1, 'mes'),
     dows: [...new Set(dows)].sort((a, b) => a - b),
     domRestricted: !f[2].startsWith('*') && f[2] !== '?',
@@ -124,45 +125,45 @@ const monName = (t: string) => MES_ES[(isNum(t) ? Number(t) : MONTHS.indexOf(t.t
 const joinEs = (items: string[]) => (items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} y ${items[items.length - 1]}`);
 
 function describeTime(min: string, hour: string): string {
-  if (min === '*' && hour === '*') return 'Cada minuto';
-  if (/^\*\/\d+$/.test(min) && hour === '*') return `Cada ${min.slice(2)} minutos`;
-  if (isNum(min) && isNum(hour)) return `A las ${pad(hour)}:${pad(min)}`;
-  if (isNum(min) && hour === '*') return `En el minuto ${min} de cada hora`;
-  if (isNum(min) && /^\*\/\d+$/.test(hour)) return `En el minuto ${min}, cada ${hour.slice(2)} horas`;
+  if (min === '*' && hour === '*') return tr('Cada minuto');
+  if (/^\*\/\d+$/.test(min) && hour === '*') return tr('Cada {0} minutos', min.slice(2));
+  if (isNum(min) && isNum(hour)) return tr('A las {0}:{1}', pad(hour), pad(min));
+  if (isNum(min) && hour === '*') return tr('En el minuto {0} de cada hora', min);
+  if (isNum(min) && /^\*\/\d+$/.test(hour)) return tr('En el minuto {0}, cada {1} horas', min, hour.slice(2));
   if (isNum(min) && /^\d+-\d+$/.test(hour)) {
     const [a, b] = hour.split('-');
-    return `Al minuto ${min} de cada hora, de ${pad(a)}:00 a ${pad(b)}:59`;
+    return tr('Al minuto {0} de cada hora, de {1}:00 a {2}:59', min, pad(a), pad(b));
   }
-  if (isNum(min) && /^\d+(,\d+)+$/.test(hour)) return `A las ${joinEs(hour.split(',').map((h) => `${pad(h)}:${pad(min)}`))}`;
+  if (isNum(min) && /^\d+(,\d+)+$/.test(hour)) return tr('A las {0}', joinEs(hour.split(',').map((h) => `${pad(h)}:${pad(min)}`)));
   if (/^\*\/\d+$/.test(min) && /^\d+-\d+$/.test(hour)) {
     const [a, b] = hour.split('-');
-    return `Cada ${min.slice(2)} minutos, de ${pad(a)}:00 a ${pad(b)}:59`;
+    return tr('Cada {0} minutos, de {1}:00 a {2}:59', min.slice(2), pad(a), pad(b));
   }
-  return `Minutos «${min}», horas «${hour}»`;
+  return tr('Minutos «{0}», horas «{1}»', min, hour);
 }
 
 function describeDow(f: string): string | null {
   if (f === '*' || f === '?') return null;
   if (/^[\w]+-[\w]+$/.test(f)) {
     const [a, b] = f.split('-');
-    return `de ${dowName(a)} a ${dowName(b)}`;
+    return tr('de {0} a {1}', dowName(a), dowName(b));
   }
-  if (/^[\w]+(,[\w]+)*$/.test(f)) return `los ${joinEs(f.split(',').map(dowName))}`;
-  return `día de la semana «${f}»`;
+  if (/^[\w]+(,[\w]+)*$/.test(f)) return tr('los {0}', joinEs(f.split(',').map(dowName)));
+  return tr('día de la semana «{0}»', f);
 }
 function describeDom(f: string): string | null {
   if (f === '*' || f === '?') return null;
-  if (/^\*\/\d+$/.test(f)) return `cada ${f.slice(2)} días`;
-  if (isNum(f)) return `el día ${f} del mes`;
-  if (/^\d+-\d+$/.test(f)) return `del día ${f.split('-')[0]} al ${f.split('-')[1]} del mes`;
-  if (/^\d+(,\d+)+$/.test(f)) return `los días ${joinEs(f.split(','))} del mes`;
-  return `día del mes «${f}»`;
+  if (/^\*\/\d+$/.test(f)) return tr('cada {0} días', f.slice(2));
+  if (isNum(f)) return tr('el día {0} del mes', f);
+  if (/^\d+-\d+$/.test(f)) return tr('del día {0} al {1} del mes', f.split('-')[0], f.split('-')[1]);
+  if (/^\d+(,\d+)+$/.test(f)) return tr('los días {0} del mes', joinEs(f.split(',')));
+  return tr('día del mes «{0}»', f);
 }
 function describeMonth(f: string): string | null {
   if (f === '*') return null;
-  if (/^\*\/\d+$/.test(f)) return `cada ${f.slice(2)} meses`;
-  if (/^\w+-\w+$/.test(f)) return `de ${monName(f.split('-')[0])} a ${monName(f.split('-')[1])}`;
-  if (/^\w+(,\w+)*$/.test(f)) return `en ${joinEs(f.split(',').map(monName))}`;
+  if (/^\*\/\d+$/.test(f)) return tr('cada {0} meses', f.slice(2));
+  if (/^\w+-\w+$/.test(f)) return tr('de {0} a {1}', monName(f.split('-')[0]), monName(f.split('-')[1]));
+  if (/^\w+(,\w+)*$/.test(f)) return tr('en {0}', joinEs(f.split(',').map(monName)));
   return `mes «${f}»`;
 }
 
@@ -172,13 +173,13 @@ export function describeCron(spec: CronSpec): string {
   const d = describeDom(dom),
     w = describeDow(dow),
     m = describeMonth(mon);
-  if (!d && !w && !m) parts.push('todos los días');
+  if (!d && !w && !m) parts.push(tr('todos los días'));
   else {
     if (d && w) parts.push(`${d} o ${w}`);
     else if (d || w) parts.push((d || w) as string);
     if (m) parts.push(m);
   }
   let text = parts.join(', ');
-  if (d && w) text += ' (cron ejecuta cuando coincide el día del mes O el día de la semana)';
+  if (d && w) text += tr(' (cron ejecuta cuando coincide el día del mes O el día de la semana)');
   return text.charAt(0).toUpperCase() + text.slice(1) + '.';
 }

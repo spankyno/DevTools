@@ -1,5 +1,6 @@
+import { locale, tr } from '../../i18n/core';
 export const DAY = 86400000;
-export const DIAS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+export const DIAS = [tr('domingo'), tr('lunes'), tr('martes'), tr('miércoles'), tr('jueves'), tr('viernes'), tr('sábado')];
 const pad = (n: number, w = 2) => String(n).padStart(w, '0');
 
 export const fmtYmd = (d: Date) => `${pad(d.getUTCFullYear(), 4)}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`;
@@ -17,10 +18,10 @@ export function parseYmd(input: string): Date {
   let r = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(s);
   if (r) [y, m, d] = [+r[1], +r[2], +r[3]];
   else if ((r = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(s))) [d, m, y] = [+r[1], +r[2], +r[3]];
-  else throw new Error(`Fecha no válida: «${input.trim()}». Usa AAAA-MM-DD o DD/MM/AAAA.`);
+  else throw new Error(tr('Fecha no válida: «{0}». Usa AAAA-MM-DD o DD/MM/AAAA.', input.trim()));
   const date = new Date(Date.UTC(y, m - 1, d));
   if (date.getUTCFullYear() !== y || date.getUTCMonth() !== m - 1 || date.getUTCDate() !== d)
-    throw new Error(`La fecha «${input.trim()}» no existe en el calendario.`);
+    throw new Error(tr('La fecha «{0}» no existe en el calendario.', input.trim()));
   return date;
 }
 

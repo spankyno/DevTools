@@ -1,3 +1,4 @@
+import { applyLanguage, tr, type Lang } from '../../i18n/core';
 /**
  * Worker genérico de motores (ver src/tools/engines/*.engine.ts y engineclient.ts).
  * Protocolo: ready → { id, engine, job } → done { result } | fail { message, name }.
@@ -5,22 +6,27 @@
  * Si el motor se queda colgado o revienta, el cliente cierra este Worker: la pestaña no se entera.
  */
 type Engine = (job: unknown) => unknown | Promise<unknown>;
-type Msg = { id: number; engine: string; job: unknown };
+type Msg = { id: number; engine: string; job: unknown; lang?: Lang; dict?: Record<string, string> };
 
 const engines = import.meta.glob('../engines/*.engine.ts', { import: 'default' }) as Record<string, () => Promise<Engine>>;
 const ctx = self as unknown as { postMessage(m: unknown): void; onmessage: ((e: MessageEvent<Msg>) => void) | null };
 
 ctx.onmessage = async (ev) => {
-  const { id, engine, job } = ev.data;
+  const { id, engine, job, lang, dict } = ev.data;
   try {
+    // El Worker tiene su propio contexto: el idioma de la página se le pasa con cada trabajo.
+    applyLanguage(lang ?? 'es', dict);
     const load = engines[`../engines/${engine}.engine.ts`];
-    if (!load) throw new Error(`Motor desconocido: «${engine}».`);
+    if (!load) throw new Error(tr('Motor desconocido: «{0}».', engine));
     let run: Engine;
     try {
       run = await load();
     } catch {
       throw new Error(
-        `No se pudo cargar el motor «${engine}». Si estás sin conexión, ábrelo una vez con conexión o usa «Descargar todo» en Ajustes.`,
+        tr(
+          'No se pudo cargar el motor «{0}». Si estás sin conexión, ábrelo una vez con conexión o usa «Descargar todo» en Ajustes.',
+          engine,
+        ),
       );
     }
     ctx.postMessage({ type: 'done', id, result: await run(job) });

@@ -1,4 +1,5 @@
 import type { SqlJsStatic } from 'sql.js';
+import { tr } from '../../i18n/core';
 
 // @types/sql.js (1.4) aún no declara la opción useBigInt de Statement.get (existe desde sql.js 1.9).
 type BigIntStatement = { get(params: null, opts: { useBigInt: boolean }): unknown[] };
@@ -49,17 +50,20 @@ const strip = (sql: string) => sql.replace(/^(?:\s+|--[^\n]*\n?|\/\*[\s\S]*?\*\/
  */
 const LIMIT_PRAGMAS =
   'max_page_count|hard_heap_limit|soft_heap_limit|page_size|mmap_size|temp_store_directory|data_store_directory|writable_schema|trusted_schema|cache_size|journal_size_limit|secure_delete|locking_mode|synchronous|journal_mode|wal_autocheckpoint|threads';
-const BLOCKED: [RegExp, string][] = [
-  [/^(?:attach|detach)\b/i, 'ATTACH/DETACH'],
-  [/^vacuum\s+(?:\w+\s+)?into\b/i, 'VACUUM INTO'],
-  [new RegExp(`^pragma\\s+(?:\\w+\\.)?(?:${LIMIT_PRAGMAS})\\s*[=(]`, 'i'), 'PRAGMA que cambia los límites'],
-  [new RegExp(`pragma_(?:${LIMIT_PRAGMAS})\\s*\\(`, 'i'), 'PRAGMA que cambia los límites'],
+const BLOCKED: [RegExp, () => string][] = [
+  [/^(?:attach|detach)\b/i, () => 'ATTACH/DETACH'],
+  [/^vacuum\s+(?:\w+\s+)?into\b/i, () => 'VACUUM INTO'],
+  [new RegExp(`^pragma\\s+(?:\\w+\\.)?(?:${LIMIT_PRAGMAS})\\s*[=(]`, 'i'), () => tr('PRAGMA que cambia los límites')],
+  [new RegExp(`pragma_(?:${LIMIT_PRAGMAS})\\s*\\(`, 'i'), () => tr('PRAGMA que cambia los límites')],
 ];
 export function blockReason(sql: string): string | null {
   const body = strip(sql);
   for (const [re, what] of BLOCKED)
     if (re.test(body))
-      return `«${what}» no está disponible en el Playground: cambiaría los límites de memoria o escribiría archivos fuera de ellos.`;
+      return tr(
+        '«{0}» no está disponible en el Playground: cambiaría los límites de memoria o escribiría archivos fuera de ellos.',
+        what(),
+      );
   return null;
 }
 
@@ -86,7 +90,8 @@ export function openDb(SQL: SqlJsStatic) {
 }
 
 export function runScript(SQL: SqlJsStatic, script: string, opts: RunOptions): RunResult {
-  if (script.length > LIMITS.maxScriptChars) throw new Error(`El script es demasiado largo (máximo ${LIMITS.maxScriptChars} caracteres).`);
+  if (script.length > LIMITS.maxScriptChars)
+    throw new Error(tr('El script es demasiado largo (máximo {0} caracteres).', LIMITS.maxScriptChars));
   const t0 = performance.now();
   const db = openDb(SQL);
   const results: StatementResult[] = [];
@@ -99,7 +104,7 @@ export function runScript(SQL: SqlJsStatic, script: string, opts: RunOptions): R
         const sql = stmt.getSQL().trim();
         pos = advance(script, pos, sql);
         try {
-          if (++n > LIMITS.maxStatements) throw new Error(`Demasiadas sentencias (máximo ${LIMITS.maxStatements}).`);
+          if (++n > LIMITS.maxStatements) throw new Error(tr('Demasiadas sentencias (máximo {0}).', LIMITS.maxStatements));
           const blocked = blockReason(sql);
           if (blocked) throw new Error(blocked);
           const columns = stmt.getColumnNames();
@@ -148,7 +153,8 @@ export type TableInfo = {
 export type SchemaResult = { tables: TableInfo[]; triggers: string[]; version: string; error?: string; failedSql?: string };
 
 export function readSchema(SQL: SqlJsStatic, script: string): SchemaResult {
-  if (script.length > LIMITS.maxScriptChars) throw new Error(`El script es demasiado largo (máximo ${LIMITS.maxScriptChars} caracteres).`);
+  if (script.length > LIMITS.maxScriptChars)
+    throw new Error(tr('El script es demasiado largo (máximo {0} caracteres).', LIMITS.maxScriptChars));
   const db = openDb(SQL);
   try {
     const version = String(db.exec('SELECT sqlite_version()')[0].values[0][0]);
@@ -161,7 +167,7 @@ export function readSchema(SQL: SqlJsStatic, script: string): SchemaResult {
         const sql = stmt.getSQL().trim();
         pos = advance(script, pos, sql);
         try {
-          if (++n > LIMITS.maxStatements) throw new Error(`Demasiadas sentencias (máximo ${LIMITS.maxStatements}).`);
+          if (++n > LIMITS.maxStatements) throw new Error(tr('Demasiadas sentencias (máximo {0}).', LIMITS.maxStatements));
           const blocked = blockReason(sql);
           if (blocked) throw new Error(blocked);
           let rows = 0;

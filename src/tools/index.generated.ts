@@ -106,7 +106,7 @@ export const TOOL_INDEX: ToolMeta[] = [
     desc: 'Codifica y decodifica entidades HTML (&amp;, &eacute;, &#233;…).',
     category: 'Codificación',
     icon: '&;',
-    file: 'text',
+    file: 'encoding',
   },
   {
     id: 'punycode',
@@ -114,7 +114,7 @@ export const TOOL_INDEX: ToolMeta[] = [
     desc: 'Convierte dominios internacionales (münchen.de ↔ xn--mnchen-3ya.de).',
     category: 'Codificación',
     icon: 'xn',
-    file: 'convert',
+    file: 'encoding',
   },
   {
     id: 'unicode',
@@ -122,7 +122,7 @@ export const TOOL_INDEX: ToolMeta[] = [
     desc: 'Tabla de puntos de código, escapes \\u y decodificación.',
     category: 'Codificación',
     icon: 'U+',
-    file: 'text',
+    file: 'encoding',
   },
   {
     id: 'url',
@@ -186,7 +186,7 @@ export const TOOL_INDEX: ToolMeta[] = [
     desc: 'Estima la fortaleza y el tiempo de ataque de una contraseña.',
     category: 'Seguridad',
     icon: '▰',
-    file: 'text',
+    file: 'security',
   },
   {
     id: 'rsa-keygen',
@@ -226,7 +226,7 @@ export const TOOL_INDEX: ToolMeta[] = [
     desc: 'Genera texto de relleno por párrafos, frases o palabras.',
     category: 'Generadores',
     icon: '¶',
-    file: 'text',
+    file: 'generators',
   },
   {
     id: 'password',
@@ -251,7 +251,7 @@ export const TOOL_INDEX: ToolMeta[] = [
     desc: 'Números aleatorios enteros o decimales, con o sin repetición.',
     category: 'Generadores',
     icon: '⚄',
-    file: 'text',
+    file: 'generators',
   },
   {
     id: 'uuid',
@@ -571,7 +571,7 @@ export const TOOL_INDEX: ToolMeta[] = [
     desc: 'Minifica CSS: quita comentarios y espacios innecesarios.',
     category: 'HTML, CSS y JS',
     icon: '⇲',
-    file: 'design',
+    file: 'web',
   },
   {
     id: 'selector-tester',
@@ -579,7 +579,7 @@ export const TOOL_INDEX: ToolMeta[] = [
     desc: 'Prueba un selector CSS contra un fragmento HTML.',
     category: 'HTML, CSS y JS',
     icon: '⌖',
-    file: 'design',
+    file: 'web',
   },
   {
     id: 'specificity',
@@ -587,7 +587,7 @@ export const TOOL_INDEX: ToolMeta[] = [
     desc: 'Calcula la especificidad (a, b, c) de selectores CSS.',
     category: 'HTML, CSS y JS',
     icon: '#.:',
-    file: 'design',
+    file: 'web',
   },
   {
     id: 'data-uri',
@@ -941,7 +941,7 @@ export const TOOL_INDEX: ToolMeta[] = [
     desc: 'Genera reglas .gitignore por tecnología.',
     category: 'Git y desarrollo',
     icon: 'git',
-    file: 'generators',
+    file: 'dev-tools',
   },
   {
     id: 'changelog-gen',
@@ -981,7 +981,7 @@ export const TOOL_INDEX: ToolMeta[] = [
     desc: 'Visualiza un diff unificado (git diff, diff -u) con colores y estadísticas por archivo.',
     category: 'Git y desarrollo',
     icon: '±',
-    file: 'text',
+    file: 'dev-tools',
   },
   {
     id: 'license',

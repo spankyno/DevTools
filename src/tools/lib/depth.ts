@@ -1,3 +1,4 @@
+import { tr } from '../../i18n/core';
 /**
  * Protección frente a documentos anidados sin sentido.
  * La librería `yaml` puede cerrar el proceso por completo (falta de memoria al compilar una regex con la pila casi agotada)
@@ -27,6 +28,6 @@ export function nestingDepth(text: string): number {
 
 export function assertShallow(text: string, limit = MAX_NESTING): void {
   if (nestingDepth(text) > limit) {
-    throw new Error(`El documento está anidado a demasiada profundidad para procesarlo (límite: ${limit} niveles).`);
+    throw new Error(tr('El documento está anidado a demasiada profundidad para procesarlo (límite: {0} niveles).', limit));
   }
 }

@@ -1,3 +1,4 @@
+import { tr } from '../../i18n/core';
 export type Issue = { line: number; col: number; level: 'error' | 'warn' | 'info'; msg: string };
 
 const VOID = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'param', 'source', 'track', 'wbr']);
@@ -157,7 +158,7 @@ export function checkHtml(src: string, opts: { fragment?: boolean; hints?: boole
     if (src.startsWith('<!--', i)) {
       const end = src.indexOf('-->', i + 4);
       if (end < 0) {
-        add(i, 'error', 'Comentario sin cerrar (falta «-->»).');
+        add(i, 'error', tr('Comentario sin cerrar (falta «-->»).'));
         break;
       }
       i = end + 3;
@@ -181,7 +182,7 @@ export function checkHtml(src: string, opts: { fragment?: boolean; hints?: boole
     const close = /^<\/([a-zA-Z][^\s>/]*)\s*>/.exec(src.slice(i, i + 200));
     if (close) {
       const name = close[1].toLowerCase();
-      if (VOID.has(name)) add(i, 'error', `</${name}> no es válido: los elementos vacíos no llevan etiqueta de cierre.`);
+      if (VOID.has(name)) add(i, 'error', tr('</{0}> no es válido: los elementos vacíos no llevan etiqueta de cierre.', name));
       else {
         const idx = stack.map((e) => e.name).lastIndexOf(name);
         if (idx < 0)
@@ -189,14 +190,19 @@ export function checkHtml(src: string, opts: { fragment?: boolean; hints?: boole
             i,
             'error',
             name === 'p'
-              ? '</p> sin <p> abierto (¿un bloque como <div> dentro de <p> lo cerró antes?).'
-              : `</${name}> sin etiqueta de apertura correspondiente.`,
+              ? tr('</p> sin <p> abierto (¿un bloque como <div> dentro de <p> lo cerró antes?).')
+              : tr('</{0}> sin etiqueta de apertura correspondiente.', name),
           );
         else {
           for (let k = stack.length - 1; k > idx; k--) {
             const e = stack[k];
             if (!OPTIONAL_END.has(e.name))
-              issues.push({ line: e.line, col: e.col, level: 'error', msg: `<${e.name}> sin cerrar (se cerró al llegar </${name}>).` });
+              issues.push({
+                line: e.line,
+                col: e.col,
+                level: 'error',
+                msg: tr('<{0}> sin cerrar (se cerró al llegar </{1}>).', e.name, name),
+              });
           }
           stack.length = idx;
         }
@@ -207,7 +213,7 @@ export function checkHtml(src: string, opts: { fragment?: boolean; hints?: boole
 
     const open = /^<([a-zA-Z][^\s>/]*)/.exec(src.slice(i, i + 100));
     if (!open) {
-      add(i, 'warn', 'Carácter «<» sin escapar: usa &lt; si es texto.');
+      add(i, 'warn', tr('Carácter «<» sin escapar: usa &lt; si es texto.'));
       i++;
       continue;
     }
@@ -228,7 +234,7 @@ export function checkHtml(src: string, opts: { fragment?: boolean; hints?: boole
       }
     }
     if (end < 0) {
-      add(tagStart, 'error', `La etiqueta <${name}> no termina (falta «>»).`);
+      add(tagStart, 'error', tr('La etiqueta <{0}> no termina (falta «>»).', name));
       break;
     }
     const inner = src.slice(i + open[0].length, end);
@@ -237,11 +243,11 @@ export function checkHtml(src: string, opts: { fragment?: boolean; hints?: boole
     const re = /([^\s"'<>/=]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+)))?/g;
     for (let m = re.exec(inner); m; m = re.exec(inner)) {
       const an = m[1].toLowerCase();
-      if (attrs.has(an)) add(tagStart, 'error', `Atributo «${an}» duplicado en <${name}>.`);
+      if (attrs.has(an)) add(tagStart, 'error', tr('Atributo «{0}» duplicado en <{1}>.', an, name));
       else attrs.set(an, m[2] ?? m[3] ?? m[4] ?? '');
-      if (DEPRECATED_ATTR.has(an)) add(tagStart, 'warn', `El atributo «${an}» está obsoleto en <${name}>: usa CSS.`);
+      if (DEPRECATED_ATTR.has(an)) add(tagStart, 'warn', tr('El atributo «{0}» está obsoleto en <{1}>: usa CSS.', an, name));
       if (/^on[a-z]+$/.test(an))
-        add(tagStart, 'info', `Manejador inline «${an}» en <${name}>: mejor addEventListener (compatible con CSP).`);
+        add(tagStart, 'info', tr('Manejador inline «{0}» en <{1}>: mejor addEventListener (compatible con CSP).', an, name));
     }
     i = end + 1;
 
@@ -250,35 +256,39 @@ export function checkHtml(src: string, opts: { fragment?: boolean; hints?: boole
     while (closers && stack.length && closers.includes(stack[stack.length - 1].name)) stack.pop();
     if (BLOCK.has(name) && stack.length && stack[stack.length - 1].name === 'p') {
       if (name !== 'p')
-        add(tagStart, 'warn', `<${name}> cierra implícitamente el <p> abierto: los bloques no pueden ir dentro de un párrafo.`);
+        add(tagStart, 'warn', tr('<{0}> cierra implícitamente el <p> abierto: los bloques no pueden ir dentro de un párrafo.', name));
       stack.pop();
     }
 
     // reglas de contexto
     const parent = stack[stack.length - 1]?.name;
     if (PARENT[name] && parent && !PARENT[name].includes(parent) && !['template', 'svg'].includes(parent))
-      add(tagStart, 'error', `<${name}> debe estar dentro de ${PARENT[name].map((x) => `<${x}>`).join(', ')}, no de <${parent}>.`);
-    if (NO_NEST.includes(name) && seen(name)) add(tagStart, 'error', `<${name}> no puede anidarse dentro de otro <${name}>.`);
-    if (DEPRECATED_EL.has(name)) add(tagStart, 'warn', `<${name}> está obsoleto: usa CSS o un elemento semántico.`);
+      add(
+        tagStart,
+        'error',
+        tr('<{0}> debe estar dentro de {1}, no de <{2}>.', name, PARENT[name].map((x) => `<${x}>`).join(', '), parent),
+      );
+    if (NO_NEST.includes(name) && seen(name)) add(tagStart, 'error', tr('<{0}> no puede anidarse dentro de otro <{1}>.', name, name));
+    if (DEPRECATED_EL.has(name)) add(tagStart, 'warn', tr('<{0}> está obsoleto: usa CSS o un elemento semántico.', name));
 
     const id = attrs.get('id');
     if (id !== undefined) {
-      if (id === '' || /\s/.test(id)) add(tagStart, 'error', 'El atributo id debe ser no vacío y sin espacios.');
-      else if (ids.has(id)) add(tagStart, 'error', `id «${id}» duplicado (ya usado en la línea ${pos(ids.get(id)!).line}).`);
+      if (id === '' || /\s/.test(id)) add(tagStart, 'error', tr('El atributo id debe ser no vacío y sin espacios.'));
+      else if (ids.has(id)) add(tagStart, 'error', tr('id «{0}» duplicado (ya usado en la línea {1}).', id, pos(ids.get(id)!).line));
       else ids.set(id, tagStart);
     }
     if (name === 'html') {
       hasHtml = true;
-      if (!attrs.get('lang')) add(tagStart, 'warn', 'Falta el atributo lang en <html> (accesibilidad y SEO).');
+      if (!attrs.get('lang')) add(tagStart, 'warn', tr('Falta el atributo lang en <html> (accesibilidad y SEO).'));
     }
     if (name === 'img') {
-      if (!attrs.has('alt')) add(tagStart, 'error', '<img> sin atributo alt (accesibilidad). Usa alt="" si es decorativa.');
-      if (!attrs.has('src') && !attrs.has('srcset')) add(tagStart, 'error', '<img> sin atributo src.');
+      if (!attrs.has('alt')) add(tagStart, 'error', tr('<img> sin atributo alt (accesibilidad). Usa alt="" si es decorativa.'));
+      if (!attrs.has('src') && !attrs.has('srcset')) add(tagStart, 'error', tr('<img> sin atributo src.'));
     }
     if (name === 'a') {
-      if (!attrs.has('href')) add(tagStart, 'warn', '<a> sin href: no es un enlace (usa <button> si dispara una acción).');
+      if (!attrs.has('href')) add(tagStart, 'warn', tr('<a> sin href: no es un enlace (usa <button> si dispara una acción).'));
       if (attrs.get('target') === '_blank' && !/noopener|noreferrer/.test(attrs.get('rel') ?? ''))
-        add(tagStart, 'info', 'target="_blank" sin rel="noopener": añádelo por seguridad en navegadores antiguos.');
+        add(tagStart, 'info', tr('target="_blank" sin rel="noopener": añádelo por seguridad en navegadores antiguos.'));
     }
     if (name === 'meta') {
       if (attrs.has('charset')) hasCharset = true;
@@ -287,8 +297,8 @@ export function checkHtml(src: string, opts: { fragment?: boolean; hints?: boole
     }
     if (/^h[1-6]$/.test(name)) {
       const lv = +name[1];
-      if (lv === 1 && ++h1 > 1) add(tagStart, 'warn', 'Hay más de un <h1> en la página.');
-      if (lastHeading && lv > lastHeading + 1) add(tagStart, 'warn', `Salto de nivel de título: de <h${lastHeading}> a <${name}>.`);
+      if (lv === 1 && ++h1 > 1) add(tagStart, 'warn', tr('Hay más de un <h1> en la página.'));
+      if (lastHeading && lv > lastHeading + 1) add(tagStart, 'warn', tr('Salto de nivel de título: de <h{0}> a <{1}>.', lastHeading, name));
       lastHeading = lv;
     }
     if (name === 'title') hasTitle = true;
@@ -296,13 +306,14 @@ export function checkHtml(src: string, opts: { fragment?: boolean; hints?: boole
     const foreign = inForeign() || name === 'svg' || name === 'math';
     if (VOID.has(name) && !foreign) continue;
     if (selfClose && foreign) continue;
-    if (selfClose && !VOID.has(name)) add(tagStart, 'warn', `<${name}/>: en HTML la barra no cierra el elemento; se trata como apertura.`);
+    if (selfClose && !VOID.has(name))
+      add(tagStart, 'warn', tr('<{0}/>: en HTML la barra no cierra el elemento; se trata como apertura.', name));
 
     if (RAW.has(name) && !foreign) {
       const re2 = new RegExp(`</${name}\\s*>`, 'i');
       const m2 = re2.exec(src.slice(i));
       if (!m2) {
-        add(tagStart, 'error', `<${name}> sin cerrar (falta </${name}>).`);
+        add(tagStart, 'error', tr('<{0}> sin cerrar (falta </{1}>).', name, name));
         i = n;
         break;
       }
@@ -314,16 +325,16 @@ export function checkHtml(src: string, opts: { fragment?: boolean; hints?: boole
   }
 
   for (const e of stack)
-    if (!OPTIONAL_END.has(e.name)) issues.push({ line: e.line, col: e.col, level: 'error', msg: `<${e.name}> sin cerrar.` });
+    if (!OPTIONAL_END.has(e.name)) issues.push({ line: e.line, col: e.col, level: 'error', msg: tr('<{0}> sin cerrar.', e.name) });
 
   if (!opts.fragment && src.trim()) {
-    if (!doctype) issues.push({ line: 1, col: 1, level: 'error', msg: 'Falta <!DOCTYPE html>: el navegador usará el modo quirks.' });
-    if (!hasHtml) issues.push({ line: 1, col: 1, level: 'warn', msg: 'Falta el elemento <html lang="…">.' });
-    if (!hasTitle) issues.push({ line: 1, col: 1, level: 'error', msg: 'Falta el elemento <title>.' });
-    else if (!titleText) issues.push({ line: 1, col: 1, level: 'warn', msg: 'El <title> está vacío.' });
-    if (!hasCharset) issues.push({ line: 1, col: 1, level: 'warn', msg: 'Falta <meta charset="utf-8">.' });
+    if (!doctype) issues.push({ line: 1, col: 1, level: 'error', msg: tr('Falta <!DOCTYPE html>: el navegador usará el modo quirks.') });
+    if (!hasHtml) issues.push({ line: 1, col: 1, level: 'warn', msg: tr('Falta el elemento <html lang="…">.') });
+    if (!hasTitle) issues.push({ line: 1, col: 1, level: 'error', msg: tr('Falta el elemento <title>.') });
+    else if (!titleText) issues.push({ line: 1, col: 1, level: 'warn', msg: tr('El <title> está vacío.') });
+    if (!hasCharset) issues.push({ line: 1, col: 1, level: 'warn', msg: tr('Falta <meta charset="utf-8">.') });
     if (!hasViewport && opts.hints !== false)
-      issues.push({ line: 1, col: 1, level: 'info', msg: 'Falta <meta name="viewport"> (la página no será adaptable a móviles).' });
+      issues.push({ line: 1, col: 1, level: 'info', msg: tr('Falta <meta name="viewport"> (la página no será adaptable a móviles).') });
   }
   return issues.sort((a, b) => a.line - b.line || a.col - b.col);
 }

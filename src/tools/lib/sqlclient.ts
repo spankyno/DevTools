@@ -1,5 +1,6 @@
 import type { RunResult, SchemaResult } from './sqlcore';
 import type { Job } from './sql.worker';
+import { getDictionary, getLang, tr } from '../../i18n/core';
 
 /**
  * Cliente del motor SQL. En el navegador cada ejecución usa un Worker NUEVO con tiempo máximo: si la consulta no acaba,
@@ -12,7 +13,10 @@ type JobBody = Job extends infer J ? (J extends Job ? Omit<J, 'id'> : never) : n
 export class SqlTimeoutError extends Error {
   constructor(ms: number) {
     super(
-      `La ejecución superó el tiempo máximo (${ms / 1000} s) y se canceló. Si esperabas una consulta pesada, sube el límite en «Tiempo máx.»; si no, revisa bucles infinitos (p. ej. un WITH RECURSIVE sin condición de parada).`,
+      tr(
+        'La ejecución superó el tiempo máximo ({0} s) y se canceló. Si esperabas una consulta pesada, sube el límite en «Tiempo máx.»; si no, revisa bucles infinitos (p. ej. un WITH RECURSIVE sin condición de parada).',
+        ms / 1000,
+      ),
     );
   }
 }
@@ -45,7 +49,7 @@ function viaWorker(job: JobBody, limits: SqlLimits): Promise<RunResult | SchemaR
         done(() =>
           reject(
             new Error(
-              'El motor SQL tardó demasiado en iniciarse (¿sin conexión y sin haberlo usado antes?). Inténtalo de nuevo con conexión.',
+              tr('El motor SQL tardó demasiado en iniciarse (¿sin conexión y sin haberlo usado antes?). Inténtalo de nuevo con conexión.'),
             ),
           ),
         ),
@@ -55,7 +59,10 @@ function viaWorker(job: JobBody, limits: SqlLimits): Promise<RunResult | SchemaR
       done(() =>
         reject(
           new Error(
-            `No se pudo iniciar el motor SQL${e.message ? ': ' + e.message : ''}. Recarga la página; si persiste, es posible que falte el archivo WASM sin conexión.`,
+            tr(
+              'No se pudo iniciar el motor SQL{0}. Recarga la página; si persiste, es posible que falte el archivo WASM sin conexión.',
+              e.message ? ': ' + e.message : '',
+            ),
           ),
         ),
       );
@@ -64,8 +71,8 @@ function viaWorker(job: JobBody, limits: SqlLimits): Promise<RunResult | SchemaR
       if (m.type === 'ready') {
         clearTimeout(initTimer); // el tiempo máximo cuenta desde que se envía la consulta, no desde que carga el WASM
         timer = setTimeout(() => done(() => reject(new SqlTimeoutError(limits.timeoutMs))), limits.timeoutMs);
-        w.postMessage({ id: 1, ...job } satisfies Job);
-      } else if (m.type === 'init-error') done(() => reject(new Error('No se pudo iniciar el motor SQL: ' + m.message)));
+        w.postMessage({ id: 1, ...job, lang: getLang(), dict: getDictionary() } satisfies Job);
+      } else if (m.type === 'init-error') done(() => reject(new Error(tr('No se pudo iniciar el motor SQL: ') + m.message)));
       else if (m.type === 'done') done(() => resolve(m.result!));
       else if (m.type === 'fail') done(() => reject(new Error(m.message)));
     };

@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { stats } from './_shared';
+import { tr } from '../../i18n/core';
 
 export type SvgoJob = {
   input: string;
@@ -25,7 +26,7 @@ export default async function run(j: SvgoJob): Promise<string> {
     }).data;
     return `${out}\n<!-- ${stats(j.input.length, out.length)} -->`;
   } catch (e: any) {
-    if (e?.name === 'SvgoParserError') throw new Error(`Línea ${e.line}, columna ${e.column}: ${e.reason ?? e.message}`);
+    if (e?.name === 'SvgoParserError') throw new Error(tr('Línea {0}, columna {1}: {2}', e.line, e.column, e.reason ?? e.message));
     throw e;
   }
 }

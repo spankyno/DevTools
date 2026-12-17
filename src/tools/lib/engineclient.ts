@@ -1,4 +1,5 @@
 import type { RunCtx } from '../types';
+import { getDictionary, getLang, tr } from '../../i18n/core';
 
 /**
  * Cliente de los motores de cálculo pesado (src/tools/engines/*.engine.ts).
@@ -13,25 +14,32 @@ const INIT_MS = 20_000;
 
 const INFO: Record<EngineName, { label: string; hint: string }> = {
   regex: {
-    label: 'La búsqueda',
-    hint: 'Suele deberse a un retroceso catastrófico: cuantificadores anidados como (a+)+ o alternativas que se solapan como (a|a)*. Simplifica el patrón o acota el texto.',
+    label: tr('La búsqueda'),
+    hint: tr(
+      'Suele deberse a un retroceso catastrófico: cuantificadores anidados como (a+)+ o alternativas que se solapan como (a|a)*. Simplifica el patrón o acota el texto.',
+    ),
   },
-  prettier: { label: 'El formateo', hint: 'Prueba con un fragmento más pequeño del código.' },
-  terser: { label: 'La minificación', hint: 'Prueba con un fragmento más pequeño del código o desactiva «Comprimir».' },
-  svgo: { label: 'La optimización', hint: 'Prueba con un SVG más sencillo o sin «Varias pasadas».' },
-  diff: { label: 'La comparación', hint: 'Los textos son muy distintos y muy largos: compara por líneas o por partes.' },
+  prettier: { label: tr('El formateo'), hint: tr('Prueba con un fragmento más pequeño del código.') },
+  terser: { label: tr('La minificación'), hint: tr('Prueba con un fragmento más pequeño del código o desactiva «Comprimir».') },
+  svgo: { label: tr('La optimización'), hint: tr('Prueba con un SVG más sencillo o sin «Varias pasadas».') },
+  diff: { label: tr('La comparación'), hint: tr('Los textos son muy distintos y muy largos: compara por líneas o por partes.') },
 };
 
 export class CancelledError extends Error {
   constructor() {
-    super('Ejecución cancelada.');
+    super(tr('Ejecución cancelada.'));
     this.name = 'CancelledError';
   }
 }
 export class EngineTimeoutError extends Error {
   constructor(name: EngineName, ms: number) {
     super(
-      `${INFO[name].label} superó el tiempo máximo (${ms / 1000} s) y se canceló; la página no se ha visto afectada. ${INFO[name].hint}`,
+      tr(
+        '{0} superó el tiempo máximo ({1} s) y se canceló; la página no se ha visto afectada. {2}',
+        INFO[name].label,
+        ms / 1000,
+        INFO[name].hint,
+      ),
     );
     this.name = 'EngineTimeoutError';
   }
@@ -46,7 +54,9 @@ async function local<T>(name: EngineName, job: unknown): Promise<T> {
     mod = await import(/* @vite-ignore */ path);
   } catch {
     throw new Error(
-      'Este navegador no permite Web Workers, necesarios para esta herramienta. Usa una versión reciente de Chrome, Firefox, Safari o Edge.',
+      tr(
+        'Este navegador no permite Web Workers, necesarios para esta herramienta. Usa una versión reciente de Chrome, Firefox, Safari o Edge.',
+      ),
     );
   }
   return (await mod.default(job)) as T;
@@ -73,7 +83,9 @@ function viaWorker<T>(name: EngineName, job: unknown, signal: AbortSignal | unde
       () =>
         finish(() =>
           reject(
-            new Error('El motor tardó demasiado en iniciarse (¿sin conexión y sin haberlo usado antes?). Inténtalo de nuevo con conexión.'),
+            new Error(
+              tr('El motor tardó demasiado en iniciarse (¿sin conexión y sin haberlo usado antes?). Inténtalo de nuevo con conexión.'),
+            ),
           ),
         ),
       INIT_MS,
@@ -82,17 +94,20 @@ function viaWorker<T>(name: EngineName, job: unknown, signal: AbortSignal | unde
       finish(() =>
         reject(
           new Error(
-            `El motor se cerró de forma inesperada${e.message ? ': ' + e.message : ''}. La página no se ha visto afectada; inténtalo de nuevo con una entrada más pequeña.`,
+            tr(
+              'El motor se cerró de forma inesperada{0}. La página no se ha visto afectada; inténtalo de nuevo con una entrada más pequeña.',
+              e.message ? ': ' + e.message : '',
+            ),
           ),
         ),
       );
-    w.onmessageerror = () => finish(() => reject(new Error('El motor devolvió un resultado que no se pudo leer.')));
+    w.onmessageerror = () => finish(() => reject(new Error(tr('El motor devolvió un resultado que no se pudo leer.'))));
     w.onmessage = (ev: MessageEvent) => {
       const m = ev.data as { type: string; result?: T; message?: string; name?: string };
       if (m.type === 'ready') {
         clearTimeout(initTimer); // el tiempo máximo cuenta desde que se envía el trabajo, no desde que carga el Worker
         timer = setTimeout(() => finish(() => reject(new EngineTimeoutError(name, timeoutMs))), timeoutMs);
-        w.postMessage({ id: 1, engine: name, job });
+        w.postMessage({ id: 1, engine: name, job, lang: getLang(), dict: getDictionary() });
       } else if (m.type === 'done') finish(() => resolve(m.result as T));
       else if (m.type === 'fail') {
         const err = new Error(m.message);

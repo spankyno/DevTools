@@ -46,7 +46,7 @@ describe('callEngine (con Worker)', () => {
   it('envía el trabajo tras «ready», devuelve el resultado y cierra el Worker', async () => {
     expect(await callEngine('regex', { a: 1 })).toBe('ok');
     const w = FakeWorker.all[0];
-    expect(w.posted).toEqual([{ id: 1, engine: 'regex', job: { a: 1 } }]);
+    expect(w.posted).toEqual([{ id: 1, engine: 'regex', job: { a: 1 }, lang: 'es', dict: {} }]);
     expect(w.terminated).toBe(true);
     expect(w.opts).toEqual({ type: 'module' });
     expect(String(w.url)).toMatch(/engine\.worker\.ts$/);

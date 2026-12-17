@@ -1,3 +1,4 @@
+import { tr } from '../../i18n/core';
 export function parseIPv4(s: string): number | null {
   const p = s.trim().split('.');
   if (p.length !== 4 || p.some((x) => !/^\d{1,3}$/.test(x) || Number(x) > 255)) return null;
@@ -52,37 +53,37 @@ export function compressIPv6(h: number[]): string {
 }
 
 const V4_RANGES: [string, number, string][] = [
-  ['0.0.0.0', 8, 'Esta red (no enrutable)'],
-  ['10.0.0.0', 8, 'Privada (RFC 1918)'],
-  ['100.64.0.0', 10, 'CGNAT / espacio compartido (RFC 6598)'],
-  ['127.0.0.0', 8, 'Loopback'],
-  ['169.254.0.0', 16, 'Link-local (APIPA)'],
-  ['172.16.0.0', 12, 'Privada (RFC 1918)'],
-  ['192.0.0.0', 24, 'Protocolos IETF'],
-  ['192.0.2.0', 24, 'Documentación (TEST-NET-1)'],
-  ['192.168.0.0', 16, 'Privada (RFC 1918)'],
-  ['198.18.0.0', 15, 'Pruebas de rendimiento'],
-  ['198.51.100.0', 24, 'Documentación (TEST-NET-2)'],
-  ['203.0.113.0', 24, 'Documentación (TEST-NET-3)'],
-  ['224.0.0.0', 4, 'Multicast'],
-  ['240.0.0.0', 4, 'Reservada'],
+  ['0.0.0.0', 8, tr('Esta red (no enrutable)')],
+  ['10.0.0.0', 8, tr('Privada (RFC 1918)')],
+  ['100.64.0.0', 10, tr('CGNAT / espacio compartido (RFC 6598)')],
+  ['127.0.0.0', 8, tr('Loopback')],
+  ['169.254.0.0', 16, tr('Link-local (APIPA)')],
+  ['172.16.0.0', 12, tr('Privada (RFC 1918)')],
+  ['192.0.0.0', 24, tr('Protocolos IETF')],
+  ['192.0.2.0', 24, tr('Documentación (TEST-NET-1)')],
+  ['192.168.0.0', 16, tr('Privada (RFC 1918)')],
+  ['198.18.0.0', 15, tr('Pruebas de rendimiento')],
+  ['198.51.100.0', 24, tr('Documentación (TEST-NET-2)')],
+  ['203.0.113.0', 24, tr('Documentación (TEST-NET-3)')],
+  ['224.0.0.0', 4, tr('Multicast')],
+  ['240.0.0.0', 4, tr('Reservada')],
 ];
 export function classifyV4(n: number): string {
-  if (n === 0xffffffff) return 'Broadcast limitado';
+  if (n === 0xffffffff) return tr('Broadcast limitado');
   for (const [base, bits, desc] of V4_RANGES) {
     const mask = (0xffffffff << (32 - bits)) >>> 0;
     if ((n & mask) >>> 0 === parseIPv4(base)) return desc;
   }
-  return 'Pública (enrutable en Internet)';
+  return tr('Pública (enrutable en Internet)');
 }
 export function classifyV6(h: number[]): string {
-  if (h.every((x) => x === 0)) return 'No especificada (::)';
+  if (h.every((x) => x === 0)) return tr('No especificada (::)');
   if (h.slice(0, 7).every((x) => x === 0) && h[7] === 1) return 'Loopback (::1)';
   if (h.slice(0, 5).every((x) => x === 0) && h[5] === 0xffff) return `IPv4 mapeada (${ipv4ToStr(((h[6] << 16) | h[7]) >>> 0)})`;
   if ((h[0] & 0xffc0) === 0xfe80) return 'Link-local (fe80::/10)';
-  if ((h[0] & 0xfe00) === 0xfc00) return 'Local única / privada (fc00::/7)';
+  if ((h[0] & 0xfe00) === 0xfc00) return tr('Local única / privada (fc00::/7)');
   if ((h[0] & 0xff00) === 0xff00) return 'Multicast (ff00::/8)';
-  if (h[0] === 0x2001 && h[1] === 0x0db8) return 'Documentación (2001:db8::/32)';
+  if (h[0] === 0x2001 && h[1] === 0x0db8) return tr('Documentación (2001:db8::/32)');
   if ((h[0] & 0xe000) === 0x2000) return 'Unicast global (2000::/3)';
-  return 'Reservada / otro';
+  return tr('Reservada / otro');
 }

@@ -1,3 +1,4 @@
+import { tr } from '../../i18n/core';
 export function parseCsv(text: string, delim: string): string[][] {
   const rows: string[][] = [];
   let row: string[] = [],
@@ -23,7 +24,7 @@ export function parseCsv(text: string, delim: string): string[][] {
       row = [];
     } else cur += c;
   }
-  if (q) throw new Error('CSV no válido: comillas sin cerrar.');
+  if (q) throw new Error(tr('CSV no válido: comillas sin cerrar.'));
   if (cur !== '' || row.length) {
     row.push(cur);
     rows.push(row);
@@ -39,17 +40,17 @@ export const csvCell = (v: unknown, d: string) => {
 /** Lee filas de JSON (array de objetos) o CSV (con cabecera) y devuelve {cols, rows}. */
 export function readTable(text: string, delim = ','): { cols: string[]; rows: Record<string, unknown>[] } {
   const t = text.trim();
-  if (!t) throw new Error('Introduce datos en JSON (array de objetos) o CSV con cabecera.');
+  if (!t) throw new Error(tr('Introduce datos en JSON (array de objetos) o CSV con cabecera.'));
   if (t.startsWith('[') || t.startsWith('{')) {
     let v: unknown;
     try {
       v = JSON.parse(t);
     } catch {
-      throw new Error('JSON no válido.');
+      throw new Error(tr('JSON no válido.'));
     }
     const rows = (Array.isArray(v) ? v : [v]) as Record<string, unknown>[];
     if (rows.some((r) => r === null || typeof r !== 'object' || Array.isArray(r)))
-      throw new Error('El JSON debe ser un objeto o un array de objetos.');
+      throw new Error(tr('El JSON debe ser un objeto o un array de objetos.'));
     return { cols: [...new Set(rows.flatMap((r) => Object.keys(r)))], rows };
   }
   const [head, ...lines] = parseCsv(t, delim);

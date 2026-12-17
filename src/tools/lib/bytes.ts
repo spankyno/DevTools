@@ -1,3 +1,4 @@
+import { tr } from '../../i18n/core';
 const enc = new TextEncoder();
 const dec = new TextDecoder();
 
@@ -18,9 +19,9 @@ export function toBase64(bytes: Uint8Array): string {
 /** Acepta Base64 estándar o URL-safe, con o sin relleno. */
 export function fromBase64(input: string): Uint8Array {
   let s = input.replace(/\s+/g, '').replace(/-/g, '+').replace(/_/g, '/');
-  if (!/^[A-Za-z0-9+/]*={0,2}$/.test(s)) throw new Error('Base64 no válido: contiene caracteres no permitidos.');
+  if (!/^[A-Za-z0-9+/]*={0,2}$/.test(s)) throw new Error(tr('Base64 no válido: contiene caracteres no permitidos.'));
   s = s.replace(/=+$/, '');
-  if (s.length % 4 === 1) throw new Error('Base64 no válido: longitud incorrecta.');
+  if (s.length % 4 === 1) throw new Error(tr('Base64 no válido: longitud incorrecta.'));
   s += '='.repeat((4 - (s.length % 4)) % 4);
   return Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
 }

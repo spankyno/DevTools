@@ -1,5 +1,6 @@
 import { csvCell } from './csv';
 import type { Cell, RunResult, StatementResult } from './sqlcore';
+import { locale, tr } from '../../i18n/core';
 
 type RowsResult = Extract<StatementResult, { kind: 'rows' }>;
 
@@ -27,7 +28,7 @@ const oneLine = (sql: string, max = 90) => {
   const s = sql.replace(/\s+/g, ' ').trim();
   return s.length > max ? s.slice(0, max - 1) + '…' : s;
 };
-const plural = (n: number, one: string, many: string) => `${n.toLocaleString('es-ES')} ${n === 1 ? one : many}`;
+const plural = (n: number, one: string, many: string) => `${n.toLocaleString(locale())} ${n === 1 ? one : many}`;
 
 export function tableText(r: RowsResult): string {
   const head = r.columns;
@@ -47,19 +48,27 @@ export function tableText(r: RowsResult): string {
 
 export function statementText(s: StatementResult): string {
   const title = oneLine(s.sql);
-  if (s.kind === 'error') return `✗ ${title || '(sentencia)'}\n  Error: ${s.message}`;
-  if (s.kind === 'ok') return `✓ ${title}\n  ${s.changes === null ? 'OK' : plural(s.changes, 'fila afectada', 'filas afectadas')}`;
+  if (s.kind === 'error') return `✗ ${title || tr('(sentencia)')}\n  Error: ${s.message}`;
+  if (s.kind === 'ok') return `✓ ${title}\n  ${s.changes === null ? 'OK' : plural(s.changes, tr('fila afectada'), tr('filas afectadas'))}`;
   const count = s.truncated
-    ? `(se muestran las primeras ${s.rows.length.toLocaleString('es-ES')} de ${s.total >= 1_000_000 ? 'más de 1.000.000' : s.total.toLocaleString('es-ES')} filas)`
-    : `(${plural(s.rows.length, 'fila', 'filas')})`;
+    ? tr(
+        '(se muestran las primeras {0} de {1} filas)',
+        s.rows.length.toLocaleString(locale()),
+        s.total >= 1_000_000 ? tr('más de 1.000.000') : s.total.toLocaleString(locale()),
+      )
+    : `(${plural(s.rows.length, tr('fila'), tr('filas'))})`;
   return `▸ ${title}\n${s.rows.length || s.columns.length ? tableText(s) : ''}\n${count}`;
 }
 
 export function runText(res: RunResult): string {
-  if (!res.results.length) return 'No hay sentencias que ejecutar.';
+  if (!res.results.length) return tr('No hay sentencias que ejecutar.');
   return (
     res.results.map(statementText).join('\n\n') +
-    `\n\n— SQLite ${res.version} · ${res.ms < 10 ? res.ms.toFixed(1) : Math.round(res.ms)} ms · base de datos nueva en memoria (no se guarda nada)`
+    tr(
+      '\n\n— SQLite {0} · {1} ms · base de datos nueva en memoria (no se guarda nada)',
+      res.version,
+      res.ms < 10 ? res.ms.toFixed(1) : Math.round(res.ms),
+    )
   );
 }
 
@@ -113,10 +122,14 @@ export function lastRows(res: RunResult, what: string): RowsResult {
   const err = res.results.find((s) => s.kind === 'error');
   if (err && err.kind === 'error') throw new Error(`${err.sql ? 'Falla «' + oneLine(err.sql, 60) + '»: ' : ''}${err.message}`);
   const rows = [...res.results].reverse().find((s): s is RowsResult => s.kind === 'rows');
-  if (!rows) throw new Error(`El script no devuelve filas: termina con un SELECT para exportar a ${what}.`);
+  if (!rows) throw new Error(tr('El script no devuelve filas: termina con un SELECT para exportar a {0}.', what));
   if (rows.truncated)
     throw new Error(
-      `El resultado tiene ${rows.total >= 1_000_000 ? 'más de 1.000.000' : rows.total.toLocaleString('es-ES')} filas y el máximo es ${rows.rows.length.toLocaleString('es-ES')}: súbelo en «Máx. filas» o añade un LIMIT.`,
+      tr(
+        'El resultado tiene {0} filas y el máximo es {1}: súbelo en «Máx. filas» o añade un LIMIT.',
+        rows.total >= 1_000_000 ? tr('más de 1.000.000') : rows.total.toLocaleString(locale()),
+        rows.rows.length.toLocaleString(locale()),
+      ),
     );
   return rows;
 }

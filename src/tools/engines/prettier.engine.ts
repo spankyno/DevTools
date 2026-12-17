@@ -1,3 +1,4 @@
+import { tr } from '../../i18n/core';
 /* eslint-disable @typescript-eslint/no-explicit-any */
 export type PrettierJob = {
   input: string;
@@ -54,7 +55,7 @@ export default async function run(j: PrettierJob): Promise<string> {
   } catch (e: any) {
     const loc = e.loc?.start;
     throw new Error(
-      `${loc ? `Línea ${loc.line}, columna ${loc.column}: ` : ''}${String(e.message)
+      `${loc ? tr('Línea {0}, columna {1}: ', loc.line, loc.column) : ''}${String(e.message)
         .split('\n')[0]
         .replace(/\s*\(\d+:\d+\)$/, '')}`,
     );

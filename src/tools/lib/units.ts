@@ -1,15 +1,16 @@
+import { tr } from '../../i18n/core';
 export type UnitCat = { name: string; units: Record<string, number>; base: string };
 
 // Factor = cuántas unidades base vale 1 de esa unidad.
 export const UNIT_CATS: UnitCat[] = [
   {
-    name: 'Longitud',
+    name: tr('Longitud'),
     base: 'm',
     units: { mm: 0.001, cm: 0.01, m: 1, km: 1000, in: 0.0254, ft: 0.3048, yd: 0.9144, mi: 1609.344, nmi: 1852 },
   },
-  { name: 'Masa', base: 'kg', units: { mg: 1e-6, g: 0.001, kg: 1, t: 1000, oz: 0.028349523125, lb: 0.45359237, st: 6.35029318 } },
+  { name: tr('Masa'), base: 'kg', units: { mg: 1e-6, g: 0.001, kg: 1, t: 1000, oz: 0.028349523125, lb: 0.45359237, st: 6.35029318 } },
   {
-    name: 'Volumen',
+    name: tr('Volumen'),
     base: 'l',
     units: {
       ml: 0.001,
@@ -25,7 +26,7 @@ export const UNIT_CATS: UnitCat[] = [
     },
   },
   {
-    name: 'Área',
+    name: tr('Área'),
     base: 'm2',
     units: {
       mm2: 1e-6,
@@ -40,8 +41,8 @@ export const UNIT_CATS: UnitCat[] = [
       mi2: 2589988.110336,
     },
   },
-  { name: 'Velocidad', base: 'm/s', units: { 'm/s': 1, 'km/h': 1 / 3.6, mph: 0.44704, kn: 1852 / 3600, 'ft/s': 0.3048 } },
-  { name: 'Tiempo', base: 's', units: { ms: 0.001, s: 1, min: 60, h: 3600, d: 86400, sem: 604800 } },
+  { name: tr('Velocidad'), base: 'm/s', units: { 'm/s': 1, 'km/h': 1 / 3.6, mph: 0.44704, kn: 1852 / 3600, 'ft/s': 0.3048 } },
+  { name: tr('Tiempo'), base: 's', units: { ms: 0.001, s: 1, min: 60, h: 3600, d: 86400, sem: 604800 } },
 ];
 
 export function fmtNum(n: number): string {
@@ -54,23 +55,27 @@ export function fmtNum(n: number): string {
 
 export function convertUnits(input: string): string {
   const m = /^\s*(-?\d+(?:[.,]\d+)?(?:e[+-]?\d+)?)\s*(?:°\s*)?([a-zA-Z0-9/²³]+)\s*$/i.exec(input);
-  if (!m) throw new Error('Formato: «valor unidad», por ejemplo «10 km», «5 lb», «30 C» o «100 mph».');
+  if (!m) throw new Error(tr('Formato: «valor unidad», por ejemplo «10 km», «5 lb», «30 C» o «100 mph».'));
   const value = Number(m[1].replace(',', '.'));
   const raw = m[2].toLowerCase().replace('²', '2').replace('³', '3');
   if (['c', 'f', 'k'].includes(raw)) {
     const c = raw === 'c' ? value : raw === 'f' ? ((value - 32) * 5) / 9 : value - 273.15;
-    if (c < -273.15) throw new Error('Temperatura por debajo del cero absoluto.');
-    return ['Temperatura', '', `${fmtNum(c)} °C`, `${fmtNum((c * 9) / 5 + 32)} °F`, `${fmtNum(c + 273.15)} K`].join('\n');
+    if (c < -273.15) throw new Error(tr('Temperatura por debajo del cero absoluto.'));
+    return [tr('Temperatura'), '', `${fmtNum(c)} °C`, `${fmtNum((c * 9) / 5 + 32)} °F`, `${fmtNum(c + 273.15)} K`].join('\n');
   }
   const cat = UNIT_CATS.find((c) => raw in c.units);
   if (!cat)
     throw new Error(
-      `Unidad no reconocida: «${m[2]}».\nDisponibles: ${UNIT_CATS.map((c) => `${c.name} (${Object.keys(c.units).join(', ')})`).join(' · ')}, temperatura (C, F, K).`,
+      tr(
+        'Unidad no reconocida: «{0}».\nDisponibles: {1}, temperatura (C, F, K).',
+        m[2],
+        UNIT_CATS.map((c) => `${c.name} (${Object.keys(c.units).join(', ')})`).join(' · '),
+      ),
     );
   const inBase = value * cat.units[raw];
   return [
     cat.name,
     '',
-    ...Object.entries(cat.units).map(([u, f]) => `${fmtNum(inBase / f).padStart(16)} ${u}${u === raw ? '   ← entrada' : ''}`),
+    ...Object.entries(cat.units).map(([u, f]) => `${fmtNum(inBase / f).padStart(16)} ${u}${u === raw ? tr('   ← entrada') : ''}`),
   ].join('\n');
 }

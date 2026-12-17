@@ -1,3 +1,4 @@
+import { tr } from '../../i18n/core';
 export type RGB = { r: number; g: number; b: number };
 
 const NAMES: Record<string, string> = {
@@ -86,5 +87,5 @@ export function parseColor(input: string): RGB {
     return { r: clamp(Math.round(+rgb[1]), 0, 255), g: clamp(Math.round(+rgb[2]), 0, 255), b: clamp(Math.round(+rgb[3]), 0, 255) };
   const hsl = new RegExp(`^hsla?\\(\\s*${NUM}(?:deg)?[\\s,]+${NUM}%?[\\s,]+${NUM}%?`).exec(s);
   if (hsl) return hslToRgb(+hsl[1], +hsl[2], +hsl[3]);
-  throw new Error(`Color no reconocido: «${input.trim()}». Usa #RRGGBB, rgb(…), hsl(…) o un nombre básico (red, blue…).`);
+  throw new Error(tr('Color no reconocido: «{0}». Usa #RRGGBB, rgb(…), hsl(…) o un nombre básico (red, blue…).', input.trim()));
 }

@@ -1,4 +1,5 @@
 import { fromBase64, toBase64, toHex } from './bytes';
+import { tr } from '../../i18n/core';
 
 /** Inspección de datos comprimidos (gzip RFC 1952, zlib RFC 1950, deflate crudo RFC 1951 y Brotli si el navegador lo soporta). */
 export type Format = 'gzip' | 'zlib' | 'deflate' | 'brotli';
@@ -36,11 +37,11 @@ const hex32 = (n: number) => '0x' + n.toString(16).padStart(8, '0');
 /** Decodifica la entrada de texto: Base64 (estándar o URL-safe) o hexadecimal. */
 export function decodeInput(text: string, enc: string): Uint8Array {
   const t = text.trim();
-  if (!t) throw new Error('Pega los datos comprimidos (Base64 o hexadecimal) o elige un archivo.');
+  if (!t) throw new Error(tr('Pega los datos comprimidos (Base64 o hexadecimal) o elige un archivo.'));
   const hexOnly = /^(?:0x)?[0-9a-fA-F\s:]+$/.test(t);
   const asHex = () => {
     const h = t.replace(/^0x/, '').replace(/[\s:]/g, '');
-    if (!/^[0-9a-fA-F]*$/.test(h) || h.length % 2) throw new Error('Hexadecimal no válido (debe tener un número par de dígitos).');
+    if (!/^[0-9a-fA-F]*$/.test(h) || h.length % 2) throw new Error(tr('Hexadecimal no válido (debe tener un número par de dígitos).'));
     return Uint8Array.from(h.match(/../g) ?? [], (x) => parseInt(x, 16));
   };
   if (enc === 'hex') return asHex();
@@ -92,17 +93,17 @@ export type GzipHeader = {
 const latin1 = (b: Uint8Array) => [...b].map((c) => String.fromCharCode(c)).join('');
 
 export function parseGzip(b: Uint8Array): GzipHeader {
-  if (b.length < 18) throw new Error('Datos demasiado cortos para ser un gzip (mínimo 18 bytes).');
-  if (b[0] !== 0x1f || b[1] !== 0x8b) throw new Error('No empieza por la firma gzip (1f 8b).');
+  if (b.length < 18) throw new Error(tr('Datos demasiado cortos para ser un gzip (mínimo 18 bytes).'));
+  if (b[0] !== 0x1f || b[1] !== 0x8b) throw new Error(tr('No empieza por la firma gzip (1f 8b).'));
   const problems: string[] = [];
   const flg = b[3];
-  if (flg & 0xe0) problems.push('Hay bits reservados activos en las banderas: el archivo puede no ser un gzip estándar.');
+  if (flg & 0xe0) problems.push(tr('Hay bits reservados activos en las banderas: el archivo puede no ser un gzip estándar.'));
   const flags = [
-    flg & 1 && 'texto (FTEXT)',
-    flg & 2 && 'CRC de cabecera',
-    flg & 4 && 'campo extra',
-    flg & 8 && 'nombre',
-    flg & 16 && 'comentario',
+    flg & 1 && tr('texto (FTEXT)'),
+    flg & 2 && tr('CRC de cabecera'),
+    flg & 4 && tr('campo extra'),
+    flg & 8 && tr('nombre'),
+    flg & 16 && tr('comentario'),
   ].filter(Boolean) as string[];
   const mt = (b[4] | (b[5] << 8) | (b[6] << 16) | (b[7] << 24)) >>> 0;
   let i = 10;
@@ -110,18 +111,18 @@ export function parseGzip(b: Uint8Array): GzipHeader {
     method: b[2],
     flags,
     mtime: mt ? new Date(mt * 1000) : null,
-    level: b[8] === 2 ? 'máxima compresión' : b[8] === 4 ? 'compresión más rápida' : 'normal / no indicado',
-    os: b[9] === 255 ? 'desconocido' : (OS[b[9]] ?? `código ${b[9]}`),
+    level: b[8] === 2 ? tr('máxima compresión') : b[8] === 4 ? tr('compresión más rápida') : tr('normal / no indicado'),
+    os: b[9] === 255 ? tr('desconocido') : (OS[b[9]] ?? tr('código {0}', b[9])),
     headerBytes: 10,
     problems,
   };
   const need = (n: number) => {
-    if (i + n > b.length) throw new Error('La cabecera gzip está truncada.');
+    if (i + n > b.length) throw new Error(tr('La cabecera gzip está truncada.'));
   };
   const cstr = () => {
     const s = i;
     while (i < b.length && b[i] !== 0) i++;
-    if (i >= b.length) throw new Error('La cabecera gzip está truncada (cadena sin terminar).');
+    if (i >= b.length) throw new Error(tr('La cabecera gzip está truncada (cadena sin terminar).'));
     return latin1(b.subarray(s, i++));
   };
   if (flg & 4) {
@@ -159,12 +160,13 @@ const STREAM_NAME: Record<Format, string> = { gzip: 'gzip', zlib: 'deflate', def
 
 export async function inflate(bytes: Uint8Array, format: Format, limit = MAX_OUTPUT): Promise<Inflated> {
   const name = STREAM_NAME[format];
-  if (typeof DecompressionStream === 'undefined') throw new Error('Este navegador no incluye DecompressionStream: no puede descomprimir.');
+  if (typeof DecompressionStream === 'undefined')
+    throw new Error(tr('Este navegador no incluye DecompressionStream: no puede descomprimir.'));
   let ds: DecompressionStream;
   try {
     ds = new DecompressionStream(name as CompressionFormat);
   } catch {
-    throw new Error(name === 'brotli' ? 'Este navegador no soporta descomprimir Brotli.' : `Formato no soportado: ${name}.`);
+    throw new Error(name === 'brotli' ? tr('Este navegador no soporta descomprimir Brotli.') : tr('Formato no soportado: {0}.', name));
   }
   const w = ds.writable.getWriter();
   w.write(bytes as BufferSource).catch(() => {});
@@ -189,7 +191,7 @@ export async function inflate(bytes: Uint8Array, format: Format, limit = MAX_OUT
       total += value.length;
     }
   } catch (e) {
-    error = (e as Error).message || 'datos corruptos';
+    error = (e as Error).message || tr('datos corruptos');
   }
   const data = new Uint8Array(total);
   let o = 0;
@@ -235,7 +237,7 @@ export async function inflateLenient(body: Uint8Array, limit = MAX_OUTPUT): Prom
 }
 
 export async function deflateBytes(data: Uint8Array, format: 'gzip' | 'zlib' | 'deflate'): Promise<Uint8Array> {
-  if (typeof CompressionStream === 'undefined') throw new Error('Este navegador no incluye CompressionStream: no puede comprimir.');
+  if (typeof CompressionStream === 'undefined') throw new Error(tr('Este navegador no incluye CompressionStream: no puede comprimir.'));
   const cs = new CompressionStream(format === 'deflate' ? 'deflate-raw' : format === 'zlib' ? 'deflate' : 'gzip');
   const w = cs.writable.getWriter();
   w.write(data as BufferSource).catch(() => {});
@@ -262,10 +264,10 @@ const fmtBytes = (n: number) => (n < 1024 ? `${n} bytes` : `${(n / 1024).toFixed
 const pct = (a: number, b: number) => (b ? `${((a / b) * 100).toFixed(1)} %` : '—');
 
 function preview(data: Uint8Array): string {
-  if (!data.length) return '(vacío)';
+  if (!data.length) return tr('(vacío)');
   try {
     const text = new TextDecoder('utf-8', { fatal: true }).decode(data.subarray(0, 4000));
-    return `Contenido (texto UTF-8, primeros ${Math.min(2000, [...text].length)} caracteres):\n` + [...text].slice(0, 2000).join('');
+    return tr('Contenido (texto UTF-8, primeros {0} caracteres):\n', Math.min(2000, [...text].length)) + [...text].slice(0, 2000).join('');
   } catch {
     /* binario */
   }
@@ -284,12 +286,12 @@ function preview(data: Uint8Array): string {
         [...row].map((x) => (x >= 32 && x < 127 ? String.fromCharCode(x) : '.')).join(''),
     );
   }
-  return 'Contenido (binario, primeros 128 bytes):\n' + lines.join('\n');
+  return tr('Contenido (binario, primeros 128 bytes):\n') + lines.join('\n');
 }
 
 export async function inspectCompressed(bytes: Uint8Array, requested: string): Promise<string> {
   if (bytes.length > MAX_INPUT)
-    throw new Error(`Datos demasiado grandes (${fmtBytes(bytes.length)}): el máximo es ${fmtBytes(MAX_INPUT)}.`);
+    throw new Error(tr('Datos demasiado grandes ({0}): el máximo es {1}.', fmtBytes(bytes.length), fmtBytes(MAX_INPUT)));
   const format: Format = requested === 'auto' ? detectFormat(bytes) : (requested as Format);
   const L: string[] = [];
   const warn: string[] = [];
@@ -298,35 +300,37 @@ export async function inspectCompressed(bytes: Uint8Array, requested: string): P
 
   if (format === 'gzip') {
     const h = parseGzip(bytes);
-    L.push('Formato: gzip (RFC 1952)');
-    L.push(`Método: ${h.method === 8 ? 'deflate' : 'desconocido (' + h.method + ')'}`);
-    L.push(`Fecha de modificación: ${h.mtime ? h.mtime.toISOString().replace('T', ' ').slice(0, 19) + ' UTC' : 'no indicada'}`);
-    L.push(`Nivel (XFL): ${h.level}`);
-    L.push(`Sistema de origen: ${h.os}`);
-    if (h.name !== undefined) L.push(`Nombre original: ${h.name}`);
-    if (h.comment !== undefined) L.push(`Comentario: ${h.comment}`);
-    if (h.extraBytes !== undefined) L.push(`Campo extra: ${h.extraBytes} bytes`);
-    L.push(`Banderas: ${h.flags.length ? h.flags.join(', ') : 'ninguna'}`);
-    L.push(`Cabecera: ${h.headerBytes} bytes`);
-    if (h.headerCrcOk !== undefined) L.push(`CRC de cabecera: ${h.headerCrcOk ? '✓ correcto' : '✗ NO coincide'}`);
+    L.push(tr('Formato: gzip (RFC 1952)'));
+    L.push(tr('Método: {0}', h.method === 8 ? 'deflate' : tr('desconocido (') + h.method + ')'));
+    L.push(tr('Fecha de modificación: {0}', h.mtime ? h.mtime.toISOString().replace('T', ' ').slice(0, 19) + ' UTC' : tr('no indicada')));
+    L.push(tr('Nivel (XFL): {0}', h.level));
+    L.push(tr('Sistema de origen: {0}', h.os));
+    if (h.name !== undefined) L.push(tr('Nombre original: {0}', h.name));
+    if (h.comment !== undefined) L.push(tr('Comentario: {0}', h.comment));
+    if (h.extraBytes !== undefined) L.push(tr('Campo extra: {0} bytes', h.extraBytes));
+    L.push(tr('Banderas: {0}', h.flags.length ? h.flags.join(', ') : tr('ninguna')));
+    L.push(tr('Cabecera: {0} bytes', h.headerBytes));
+    if (h.headerCrcOk !== undefined) L.push(tr('CRC de cabecera: {0}', h.headerCrcOk ? tr('✓ correcto') : tr('✗ NO coincide')));
     warn.push(...h.problems);
     if (h.trailer) {
       expectCrc = { label: 'CRC-32', value: h.trailer.crc, fn: crc32 };
       expectSize = h.trailer.isize;
     }
   } else if (format === 'zlib') {
-    if (!looksZlib(bytes)) throw new Error('La cabecera zlib no es válida (CMF/FLG incorrectos).');
+    if (!looksZlib(bytes)) throw new Error(tr('La cabecera zlib no es válida (CMF/FLG incorrectos).'));
     const cinfo = bytes[0] >> 4;
-    const level = ['más rápido', 'rápido', 'por defecto', 'máxima compresión'][bytes[1] >> 6];
-    L.push('Formato: zlib (RFC 1950)');
-    L.push('Método: deflate');
+    const level = [tr('más rápido'), tr('rápido'), tr('por defecto'), tr('máxima compresión')][bytes[1] >> 6];
+    L.push(tr('Formato: zlib (RFC 1950)'));
+    L.push(tr('Método: deflate'));
     L.push(`Ventana: ${2 ** (cinfo + 8)} bytes`);
-    L.push(`Nivel (FLEVEL): ${level}`);
+    L.push(tr('Nivel (FLEVEL): {0}', level));
     if (bytes[1] & 0x20) {
       L.push(
-        'Diccionario predefinido: sí (id Adler-32 ' + hex32(((bytes[2] << 24) | (bytes[3] << 16) | (bytes[4] << 8) | bytes[5]) >>> 0) + ')',
+        tr('Diccionario predefinido: sí (id Adler-32 ') +
+          hex32(((bytes[2] << 24) | (bytes[3] << 16) | (bytes[4] << 8) | bytes[5]) >>> 0) +
+          ')',
       );
-      throw new Error(L.join('\n') + '\n\nEste flujo necesita un diccionario externo: no se puede descomprimir sin él.');
+      throw new Error(L.join('\n') + tr('\n\nEste flujo necesita un diccionario externo: no se puede descomprimir sin él.'));
     }
     if (bytes.length >= 6)
       expectCrc = {
@@ -337,11 +341,11 @@ export async function inspectCompressed(bytes: Uint8Array, requested: string): P
         fn: adler32,
       };
   } else if (format === 'deflate') {
-    L.push('Formato: deflate crudo (RFC 1951), sin cabecera ni suma de comprobación');
+    L.push(tr('Formato: deflate crudo (RFC 1951), sin cabecera ni suma de comprobación'));
   } else {
-    L.push('Formato: Brotli (RFC 7932)');
+    L.push(tr('Formato: Brotli (RFC 7932)'));
   }
-  L.push(`Tamaño comprimido: ${fmtBytes(bytes.length)}`);
+  L.push(tr('Tamaño comprimido: {0}', fmtBytes(bytes.length)));
 
   let res = await inflate(bytes, format);
   if (res.error && !res.data.length && (format === 'gzip' || format === 'zlib')) {
@@ -352,34 +356,59 @@ export async function inspectCompressed(bytes: Uint8Array, requested: string): P
   if (res.error && !res.data.length)
     throw new Error(
       L.join('\n') +
-        `\n\n✗ No se pudo descomprimir: ${res.error}${format === 'deflate' ? '\n(Con «Automático» se asume deflate crudo cuando no hay cabecera gzip ni zlib: ¿es el formato correcto?)' : ''}`,
+        tr(
+          '\n\n✗ No se pudo descomprimir: {0}{1}',
+          res.error,
+          format === 'deflate'
+            ? tr('\n(Con «Automático» se asume deflate crudo cuando no hay cabecera gzip ni zlib: ¿es el formato correcto?)')
+            : '',
+        ),
     );
   L.push(
-    `Tamaño descomprimido: ${res.truncated ? 'más de ' : ''}${fmtBytes(res.data.length)}${res.truncated ? ' (se detuvo al llegar al límite de ' + fmtBytes(MAX_OUTPUT) + ')' : ''}`,
+    tr(
+      'Tamaño descomprimido: {0}{1}{2}',
+      res.truncated ? tr('más de ') : '',
+      fmtBytes(res.data.length),
+      res.truncated ? tr(' (se detuvo al llegar al límite de ') + fmtBytes(MAX_OUTPUT) + ')' : '',
+    ),
   );
-  if (!res.truncated && res.data.length) L.push(`Relación comprimido/original: ${pct(bytes.length, res.data.length)}`);
+  if (!res.truncated && res.data.length) L.push(tr('Relación comprimido/original: {0}', pct(bytes.length, res.data.length)));
   if (res.error)
     warn.push(
       res.recovered
-        ? `El descompresor del navegador rechaza estos datos («${res.error}»), pero se han podido leer ignorando las sumas de comprobación.`
-        : `El flujo se interrumpe: ${res.error}. Se muestra lo descomprimido hasta ese punto.`,
+        ? tr(
+            'El descompresor del navegador rechaza estos datos («{0}»), pero se han podido leer ignorando las sumas de comprobación.',
+            res.error,
+          )
+        : tr('El flujo se interrumpe: {0}. Se muestra lo descomprimido hasta ese punto.', res.error),
     );
-  if (res.truncated) warn.push('Posible «bomba de descompresión»: los datos se expanden muchísimo más que su tamaño comprimido.');
+  if (res.truncated) warn.push(tr('Posible «bomba de descompresión»: los datos se expanden muchísimo más que su tamaño comprimido.'));
   if (!res.truncated) {
     // También con el flujo dañado: el descompresor ya rechaza un CRC falso, pero aquí se enseña qué no coincide.
     if (expectCrc) {
       const got = expectCrc.fn(res.data);
       L.push(
-        `${expectCrc.label}: ${got === expectCrc.value ? '✓ coincide' : '✗ NO coincide'} (declarado ${hex32(expectCrc.value)}${got === expectCrc.value ? '' : ', calculado ' + hex32(got)})`,
+        tr(
+          '{0}: {1} (declarado {2}{3})',
+          expectCrc.label,
+          got === expectCrc.value ? tr('✓ coincide') : tr('✗ NO coincide'),
+          hex32(expectCrc.value),
+          got === expectCrc.value ? '' : tr(', calculado ') + hex32(got),
+        ),
       );
       // Solo tiene sentido sospechar de varios miembros si el tamaño tampoco cuadra (si cuadra, lo que falla es el contenido).
       if (got !== expectCrc.value && format === 'gzip' && expectSize !== res.data.length >>> 0)
-        warn.push('Si el archivo tiene varios miembros gzip concatenados, solo el último trae el CRC que se compara aquí.');
+        warn.push(tr('Si el archivo tiene varios miembros gzip concatenados, solo el último trae el CRC que se compara aquí.'));
     }
     if (expectSize !== null) {
       const got = res.data.length >>> 0;
       L.push(
-        `Tamaño original declarado (ISIZE): ${got === expectSize ? '✓ coincide' : '✗ NO coincide'} (${expectSize}${got === expectSize ? '' : ', real ' + got})`,
+        tr(
+          'Tamaño original declarado (ISIZE): {0} ({1}{2})',
+          got === expectSize ? tr('✓ coincide') : tr('✗ NO coincide'),
+          expectSize,
+          got === expectSize ? '' : ', real ' + got,
+        ),
       );
     }
   }
@@ -387,8 +416,8 @@ export async function inspectCompressed(bytes: Uint8Array, requested: string): P
     const sizeOk = expectSize === res.data.length >>> 0;
     warn.push(
       sizeOk
-        ? 'El tamaño coincide pero la suma de comprobación no: el contenido parece alterado.'
-        : 'Ni el tamaño ni la suma coinciden: lo normal es un archivo truncado o dañado.',
+        ? tr('El tamaño coincide pero la suma de comprobación no: el contenido parece alterado.')
+        : tr('Ni el tamaño ni la suma coinciden: lo normal es un archivo truncado o dañado.'),
     );
   }
   if (warn.length) L.push('', ...warn.map((w) => '⚠ ' + w));
@@ -401,9 +430,9 @@ export async function compressReport(text: string, format: 'gzip' | 'zlib' | 'de
   const out = await deflateBytes(raw, format);
   const body = enc === 'hex' ? toHex(out) : toBase64(out);
   return [
-    `Formato: ${format === 'deflate' ? 'deflate crudo' : format}`,
+    tr('Formato: {0}', format === 'deflate' ? tr('deflate crudo') : format),
     `Original: ${fmtBytes(raw.length)}`,
-    `Comprimido: ${fmtBytes(out.length)} (${pct(out.length, raw.length)} del original)`,
+    tr('Comprimido: {0} ({1} del original)', fmtBytes(out.length), pct(out.length, raw.length)),
     '',
     `${enc === 'hex' ? 'Hexadecimal' : 'Base64'}:`,
     body,

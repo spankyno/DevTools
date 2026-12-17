@@ -1,3 +1,4 @@
+import { tr } from '../../i18n/core';
 export type Dialect = 'postgres' | 'mysql' | 'sqlite' | 'sqlserver';
 export const DIALECTS = [
   { value: 'postgres', label: 'PostgreSQL' },
@@ -41,7 +42,7 @@ function str(s: string, d: Dialect): string {
 export function insertStatements(table: string, cols: string[], rows: unknown[][], d: Dialect, batch: boolean, emptyNull = true): string {
   const head = `INSERT INTO ${quoteIdent(table, d)} (${cols.map((c) => quoteIdent(c, d)).join(', ')}) VALUES`;
   const tuples = rows.map((r) => `(${cols.map((_, i) => literal(r[i], d, emptyNull)).join(', ')})`);
-  if (!tuples.length) return '-- (sin filas)';
+  if (!tuples.length) return tr('-- (sin filas)');
   if (!batch) return tuples.map((t) => `${head} ${t};`).join('\n');
   return `${head}\n  ${tuples.join(',\n  ')};`;
 }

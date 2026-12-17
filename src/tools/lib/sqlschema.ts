@@ -1,4 +1,5 @@
 import type { Column, ForeignKey, SchemaResult, TableInfo } from './sqlcore';
+import { tr } from '../../i18n/core';
 
 const pkCols = (t: TableInfo) => t.columns.filter((c) => c.pk > 0).sort((a, b) => a.pk - b.pk);
 const find = (r: SchemaResult, name: string) => r.tables.find((t) => t.name.toLowerCase() === name.toLowerCase());
@@ -19,7 +20,7 @@ function flags(c: Column, t: TableInfo): string[] {
   if (c.pk > 0) out.push(pks.length > 1 ? `PK ${c.pk}/${pks.length}` : 'PK');
   if (c.notNull && c.pk === 0) out.push('NOT NULL');
   if (c.dflt !== null) out.push(`DEFAULT ${c.dflt}`);
-  if (c.hidden) out.push('GENERADA');
+  if (c.hidden) out.push(tr('GENERADA'));
   return out;
 }
 
@@ -28,17 +29,21 @@ export function schemaText(r: SchemaResult): string {
   const views = r.tables.filter((t) => t.kind === 'view');
   const plural = (n: number, a: string, b: string) => `${n} ${n === 1 ? a : b}`;
   const head = [
-    plural(tables.length, 'tabla', 'tablas'),
-    views.length ? plural(views.length, 'vista', 'vistas') : '',
-    r.triggers.length ? plural(r.triggers.length, 'disparador', 'disparadores') : '',
+    plural(tables.length, tr('tabla'), tr('tablas')),
+    views.length ? plural(views.length, tr('vista'), tr('vistas')) : '',
+    r.triggers.length ? plural(r.triggers.length, tr('disparador'), tr('disparadores')) : '',
   ]
     .filter(Boolean)
     .join(', ');
   const empty = !r.tables.length && !r.triggers.length;
-  const out: string[] = [`SQLite ${r.version} · ${empty ? 'sin objetos' : head}`];
+  const out: string[] = [`SQLite ${r.version} · ${empty ? tr('sin objetos') : head}`];
   if (r.error)
     out.push(
-      `⚠ El script se detuvo${r.failedSql ? ` en «${r.failedSql.replace(/\s+/g, ' ').slice(0, 70)}»` : ''}: ${r.error}\n  Se muestra el esquema creado hasta ese punto.`,
+      tr(
+        '⚠ El script se detuvo{0}: {1}\n  Se muestra el esquema creado hasta ese punto.',
+        r.failedSql ? tr(' en «{0}»', r.failedSql.replace(/\s+/g, ' ').slice(0, 70)) : '',
+        r.error,
+      ),
     );
 
   const referencedBy = new Map<string, string[]>();
@@ -53,36 +58,36 @@ export function schemaText(r: SchemaResult): string {
     const nameW = Math.max(...t.columns.map((c) => c.name.length), 4);
     const typeW = Math.max(...t.columns.map((c) => (c.type || '—').length), 4);
     const lines = [
-      `▸ ${t.name} (${t.kind === 'view' ? 'vista' : 'tabla'}${t.withoutRowid ? ', WITHOUT ROWID' : ''}${t.strict ? ', STRICT' : ''})`,
+      `▸ ${t.name} (${t.kind === 'view' ? tr('vista') : tr('tabla')}${t.withoutRowid ? ', WITHOUT ROWID' : ''}${t.strict ? ', STRICT' : ''})`,
     ];
     for (const c of t.columns)
       lines.push(`    ${c.name.padEnd(nameW)}  ${(c.type || '—').padEnd(typeW)}  ${flags(c, t).join(' · ')}`.trimEnd());
     if (t.foreignKeys.length) {
-      lines.push('  Claves foráneas:');
+      lines.push(tr('  Claves foráneas:'));
       for (const fk of t.foreignKeys)
         lines.push(
           `    (${fk.from.join(', ')}) → ${fk.table}(${targets(r, fk).join(', ')})${action(fk.onDelete) ? action(fk.onDelete).replace('ON', 'ON DELETE') : ''}${action(fk.onUpdate).replace('ON', 'ON UPDATE')}`,
         );
     }
     if (t.indexes.length) {
-      lines.push('  Índices:');
+      lines.push(tr('  Índices:'));
       for (const i of t.indexes.filter((x) => x.origin !== 'pk')) {
         const auto = i.name.startsWith('sqlite_autoindex_');
         lines.push(
-          `    ${auto ? 'restricción UNIQUE' : i.name} (${i.columns.join(', ')})${i.unique && !auto ? ' · UNIQUE' : ''}${i.partial ? ' · parcial' : ''}`,
+          `    ${auto ? tr('restricción UNIQUE') : i.name} (${i.columns.join(', ')})${i.unique && !auto ? ' · UNIQUE' : ''}${i.partial ? tr(' · parcial') : ''}`,
         );
       }
     }
     const refs = referencedBy.get(t.name.toLowerCase());
-    if (refs) lines.push(`  Referenciada por: ${refs.join('; ')}`);
+    if (refs) lines.push(tr('  Referenciada por: {0}', refs.join('; ')));
     out.push(lines.join('\n'));
   }
-  if (r.triggers.length) out.push('Disparadores: ' + r.triggers.join(', '));
+  if (r.triggers.length) out.push(tr('Disparadores: ') + r.triggers.join(', '));
 
   const rel = tables.flatMap((t) =>
     t.foreignKeys.map((fk) => `  ${t.name}(${fk.from.join(', ')}) → ${fk.table}(${targets(r, fk).join(', ')})`),
   );
-  if (rel.length) out.push('Relaciones:\n' + rel.join('\n'));
+  if (rel.length) out.push(tr('Relaciones:\n') + rel.join('\n'));
   return out.join('\n\n');
 }
 
@@ -93,7 +98,7 @@ const typeName = (s: string) => s.replace(/[^A-Za-z0-9_]+/g, '_').replace(/^_+|_
 
 export function schemaMermaid(r: SchemaResult): string {
   const tables = r.tables.filter((t) => t.kind === 'table');
-  if (!tables.length) throw new Error('No hay tablas que dibujar.');
+  if (!tables.length) throw new Error(tr('No hay tablas que dibujar.'));
   const out = ['erDiagram'];
   for (const t of tables) {
     const fkCols = new Set(t.foreignKeys.flatMap((f) => f.from.map((x) => x.toLowerCase())));

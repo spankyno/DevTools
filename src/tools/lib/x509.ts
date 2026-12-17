@@ -1,4 +1,5 @@
 import { fromBase64, toHex } from './bytes';
+import { tr } from '../../i18n/core';
 
 /** Análisis de certificados X.509 PÚBLICOS (PEM, Base64 o hexadecimal de DER). Nunca acepta claves privadas. */
 
@@ -47,7 +48,7 @@ const MAX_DEPTH = 24;
 type Node = { tag: number; cls: number; constructed: boolean; start: number; hdr: number; len: number; body: Uint8Array; raw: Uint8Array };
 
 function readNode(b: Uint8Array, pos: number, end = b.length): Node {
-  if (pos + 2 > end) throw new Error('El certificado está truncado o dañado.');
+  if (pos + 2 > end) throw new Error(tr('El certificado está truncado o dañado.'));
   const first = b[pos];
   const cls = first >> 6;
   const constructed = (first & 0x20) !== 0;
@@ -57,26 +58,26 @@ function readNode(b: Uint8Array, pos: number, end = b.length): Node {
     tag = 0;
     let n = 0;
     do {
-      if (i >= end || ++n > 4) throw new Error('El certificado está dañado (etiqueta ASN.1 no válida).');
+      if (i >= end || ++n > 4) throw new Error(tr('El certificado está dañado (etiqueta ASN.1 no válida).'));
       tag = (tag << 7) | (b[i] & 0x7f);
     } while (b[i++] & 0x80);
   }
-  if (i >= end) throw new Error('El certificado está truncado o dañado.');
+  if (i >= end) throw new Error(tr('El certificado está truncado o dañado.'));
   let len = b[i++];
-  if (len === 0x80) throw new Error('El certificado usa longitud indefinida (BER), que DER no permite.');
+  if (len === 0x80) throw new Error(tr('El certificado usa longitud indefinida (BER), que DER no permite.'));
   if (len & 0x80) {
     const n = len & 0x7f;
-    if (n > 4) throw new Error('El certificado está dañado (longitud ASN.1 excesiva).');
-    if (i + n > end) throw new Error('El certificado está truncado o dañado.');
+    if (n > 4) throw new Error(tr('El certificado está dañado (longitud ASN.1 excesiva).'));
+    if (i + n > end) throw new Error(tr('El certificado está truncado o dañado.'));
     len = 0;
     for (let k = 0; k < n; k++) len = len * 256 + b[i++];
   }
-  if (i + len > end) throw new Error('El certificado está truncado o dañado (longitud interna incorrecta).');
+  if (i + len > end) throw new Error(tr('El certificado está truncado o dañado (longitud interna incorrecta).'));
   return { tag, cls, constructed, start: pos, hdr: i - pos, len, body: b.subarray(i, i + len), raw: b.subarray(pos, i + len) };
 }
 
 function children(n: Node, depth = 0): Node[] {
-  if (depth > MAX_DEPTH) throw new Error('El certificado está dañado (anidamiento excesivo).');
+  if (depth > MAX_DEPTH) throw new Error(tr('El certificado está dañado (anidamiento excesivo).'));
   const out: Node[] = [];
   let p = 0;
   while (p < n.body.length) {
@@ -88,14 +89,14 @@ function children(n: Node, depth = 0): Node[] {
 }
 
 const expectTag = (n: Node | undefined, tag: number, what: string): Node => {
-  if (!n || n.cls !== 0 || n.tag !== tag) throw new Error(`Estructura no válida: se esperaba ${what}.`);
+  if (!n || n.cls !== 0 || n.tag !== tag) throw new Error(tr('Estructura no válida: se esperaba {0}.', what));
   return n;
 };
 
 function oidOf(n: Node): string {
-  expectTag(n, 6, 'un identificador de objeto (OID)');
+  expectTag(n, 6, tr('un identificador de objeto (OID)'));
   const b = n.body;
-  if (!b.length) throw new Error('OID vacío.');
+  if (!b.length) throw new Error(tr('OID vacío.'));
   const parts: string[] = [];
   let v = 0n;
   for (const x of b) {
@@ -195,11 +196,11 @@ const KEY_USAGE = [
 ];
 
 const EKU: Record<string, string> = {
-  '1.3.6.1.5.5.7.3.1': 'serverAuth (TLS servidor)',
-  '1.3.6.1.5.5.7.3.2': 'clientAuth (TLS cliente)',
-  '1.3.6.1.5.5.7.3.3': 'codeSigning (firma de código)',
+  '1.3.6.1.5.5.7.3.1': tr('serverAuth (TLS servidor)'),
+  '1.3.6.1.5.5.7.3.2': tr('clientAuth (TLS cliente)'),
+  '1.3.6.1.5.5.7.3.3': tr('codeSigning (firma de código)'),
   '1.3.6.1.5.5.7.3.4': 'emailProtection (S/MIME)',
-  '1.3.6.1.5.5.7.3.8': 'timeStamping (sellado de tiempo)',
+  '1.3.6.1.5.5.7.3.8': tr('timeStamping (sellado de tiempo)'),
   '1.3.6.1.5.5.7.3.9': 'OCSPSigning',
   '2.5.29.37.0': 'anyExtendedKeyUsage',
   '1.3.6.1.4.1.311.10.3.4': 'EFS (Microsoft)',
@@ -227,10 +228,10 @@ const EXT_NAMES: Record<string, string> = {
 };
 
 const POLICIES: Record<string, string> = {
-  '2.23.140.1.2.1': 'DV (validación de dominio, CA/B Forum)',
-  '2.23.140.1.2.2': 'OV (validación de organización, CA/B Forum)',
-  '2.23.140.1.2.3': 'IV (validación de individuo, CA/B Forum)',
-  '2.23.140.1.1': 'EV (validación extendida, CA/B Forum)',
+  '2.23.140.1.2.1': tr('DV (validación de dominio, CA/B Forum)'),
+  '2.23.140.1.2.2': tr('OV (validación de organización, CA/B Forum)'),
+  '2.23.140.1.2.3': tr('IV (validación de individuo, CA/B Forum)'),
+  '2.23.140.1.1': tr('EV (validación extendida, CA/B Forum)'),
   '2.5.29.32.0': 'anyPolicy',
 };
 
@@ -267,14 +268,14 @@ const escapeRdn = (s: string) =>
     .replace(/ $/, '\\ ');
 
 function parseName(n: Node): X509Name {
-  expectTag(n, 16, 'un nombre (SEQUENCE)');
+  expectTag(n, 16, tr('un nombre (SEQUENCE)'));
   const rdns: X509Name['rdns'] = [];
   for (const set of children(n)) {
-    expectTag(set, 17, 'un RDN (SET)');
+    expectTag(set, 17, tr('un RDN (SET)'));
     for (const atv of children(set)) {
-      const [o, v] = children(expectTag(atv, 16, 'un atributo (SEQUENCE)'));
+      const [o, v] = children(expectTag(atv, 16, tr('un atributo (SEQUENCE)')));
       const oid = oidOf(o);
-      if (!v) throw new Error('Estructura no válida: atributo sin valor.');
+      if (!v) throw new Error(tr('Estructura no válida: atributo sin valor.'));
       rdns.push({ oid, short: ATTR[oid] ?? oid, value: str(v) });
     }
   }
@@ -283,18 +284,18 @@ function parseName(n: Node): X509Name {
 
 function parseTime(n: Node): Date {
   if (n.cls !== 0 || (n.tag !== 23 && n.tag !== 24))
-    throw new Error('Estructura no válida: se esperaba una fecha (UTCTime o GeneralizedTime).');
+    throw new Error(tr('Estructura no válida: se esperaba una fecha (UTCTime o GeneralizedTime).'));
   const s = Array.from(n.body, (x) => String.fromCharCode(x)).join('');
   const m =
     n.tag === 23
       ? /^(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})?Z$/.exec(s)
       : /^(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})?(?:\.\d+)?Z$/.exec(s);
-  if (!m) throw new Error(`Fecha del certificado no válida («${s.slice(0, 20)}»).`);
+  if (!m) throw new Error(tr('Fecha del certificado no válida («{0}»).', s.slice(0, 20)));
   let year = Number(m[1]);
   if (n.tag === 23) year += year >= 50 ? 1900 : 2000; // RFC 5280: 50–99 → 19xx, 00–49 → 20xx
   const d = new Date(Date.UTC(year, Number(m[2]) - 1, Number(m[3]), Number(m[4]), Number(m[5]), Number(m[6] ?? 0)));
   if (Number.isNaN(d.getTime()) || d.getUTCMonth() !== Number(m[2]) - 1)
-    throw new Error(`Fecha del certificado no válida («${s.slice(0, 20)}»).`);
+    throw new Error(tr('Fecha del certificado no válida («{0}»).', s.slice(0, 20)));
   return d;
 }
 
@@ -321,12 +322,12 @@ function ipText(b: Uint8Array): string {
     if (bl >= 2) return (g.slice(0, best).join(':') + '::' + g.slice(best + bl).join(':')).replace(/^:(?=:)/, ':');
     return g.join(':');
   }
-  if (b.length === 8 || b.length === 32) return 'rango ' + hexColon(b); // restricciones de nombre (dirección + máscara)
+  if (b.length === 8 || b.length === 32) return tr('rango ') + hexColon(b); // restricciones de nombre (dirección + máscara)
   return hexColon(b);
 }
 
 function generalName(n: Node): X509San {
-  if (n.cls !== 2) throw new Error('Estructura no válida en un nombre alternativo.');
+  if (n.cls !== 2) throw new Error(tr('Estructura no válida en un nombre alternativo.'));
   const ascii = () => Array.from(n.body, (x) => String.fromCharCode(x)).join('');
   switch (n.tag) {
     case 1:
@@ -356,10 +357,10 @@ function generalName(n: Node): X509San {
 
 // ───────────── Clave pública ─────────────
 function parseSpki(spki: Node): { algorithm: string; bits: number | null; details: string[]; warnings: string[]; oid: string } {
-  const [algId, bits] = children(expectTag(spki, 16, 'la clave pública (SubjectPublicKeyInfo)'));
-  const [algOid, params] = children(expectTag(algId, 16, 'el algoritmo de la clave'));
+  const [algId, bits] = children(expectTag(spki, 16, tr('la clave pública (SubjectPublicKeyInfo)')));
+  const [algOid, params] = children(expectTag(algId, 16, tr('el algoritmo de la clave')));
   const oid = oidOf(algOid);
-  expectTag(bits, 3, 'la clave pública (BIT STRING)');
+  expectTag(bits, 3, tr('la clave pública (BIT STRING)'));
   const key = bits.body.subarray(1); // el primer byte son los bits sobrantes
   const details: string[] = [];
   const warnings: string[] = [];
@@ -368,29 +369,29 @@ function parseSpki(spki: Node): { algorithm: string; bits: number | null; detail
 
   if (oid === '1.2.840.113549.1.1.1') {
     algorithm = 'RSA';
-    const [n, e] = children(expectTag(readNode(key, 0), 16, 'la clave RSA'));
-    size = bitLength(expectTag(n, 2, 'el módulo RSA').body);
-    const ev = bigFrom(expectTag(e, 2, 'el exponente RSA').body);
-    details.push(`Exponente público: ${ev}`);
+    const [n, e] = children(expectTag(readNode(key, 0), 16, tr('la clave RSA')));
+    size = bitLength(expectTag(n, 2, tr('el módulo RSA')).body);
+    const ev = bigFrom(expectTag(e, 2, tr('el exponente RSA')).body);
+    details.push(tr('Exponente público: {0}', ev));
     if (size < 2048)
       warnings.push(
-        `RSA de ${size} bits: demasiado corta, se considera insegura (los navegadores ya no la aceptan; el mínimo actual es 2048).`,
+        tr('RSA de {0} bits: demasiado corta, se considera insegura (los navegadores ya no la aceptan; el mínimo actual es 2048).', size),
       );
-    if (ev < 65537n) warnings.push(`Exponente público inusualmente pequeño (${ev}): el estándar es 65537.`);
+    if (ev < 65537n) warnings.push(tr('Exponente público inusualmente pequeño ({0}): el estándar es 65537.', ev));
   } else if (oid === '1.2.840.10045.2.1') {
-    algorithm = 'ECDSA';
+    algorithm = tr('ECDSA');
     const curveOid = params ? oidOf(params) : '';
     const c = CURVES[curveOid];
     if (c) {
-      algorithm = 'ECDSA ' + c.name.split(' ')[0];
+      algorithm = tr('ECDSA ') + c.name.split(' ')[0];
       size = c.bits;
-      details.push(`Curva: ${c.name}`);
-    } else details.push(`Curva: ${curveOid || '(sin parámetros)'} (no reconocida)`);
-    if (key[0] !== 4 && key[0] !== 2 && key[0] !== 3) warnings.push('El punto de la curva tiene un formato inesperado.');
+      details.push(tr('Curva: {0}', c.name));
+    } else details.push(tr('Curva: {0} (no reconocida)', curveOid || tr('(sin parámetros)')));
+    if (key[0] !== 4 && key[0] !== 2 && key[0] !== 3) warnings.push(tr('El punto de la curva tiene un formato inesperado.'));
   } else if (oid === '1.3.101.112') {
     algorithm = 'Ed25519';
     size = 256;
-    if (key.length !== 32) warnings.push(`La clave Ed25519 debería medir 32 bytes y mide ${key.length}: está dañada.`);
+    if (key.length !== 32) warnings.push(tr('La clave Ed25519 debería medir 32 bytes y mide {0}: está dañada.', key.length));
   } else if (oid === '1.3.101.113') {
     algorithm = 'Ed448';
     size = 456;
@@ -401,7 +402,7 @@ function parseSpki(spki: Node): { algorithm: string; bits: number | null; detail
     algorithm = 'DSA';
     const p = params ? children(params)[0] : undefined;
     size = p ? bitLength(p.body) : null;
-    warnings.push('DSA está obsoleto y no se admite en certificados TLS modernos.');
+    warnings.push(tr('DSA está obsoleto y no se admite en certificados TLS modernos.'));
   } else if (oid === '1.2.840.113549.1.1.10') {
     algorithm = 'RSA-PSS';
     try {
@@ -410,7 +411,7 @@ function parseSpki(spki: Node): { algorithm: string; bits: number | null; detail
     } catch {
       /* se deja sin tamaño */
     }
-  } else warnings.push(`Algoritmo de clave no reconocido (${oid}): solo se calculan las huellas.`);
+  } else warnings.push(tr('Algoritmo de clave no reconocido ({0}): solo se calculan las huellas.', oid));
   return { algorithm, bits: size, details, warnings, oid };
 }
 
@@ -425,26 +426,26 @@ const b64 = (b: Uint8Array) => {
 };
 
 export async function parseCertificate(der: Uint8Array): Promise<X509Cert> {
-  if (der.length > MAX_DER) throw new Error('El certificado es demasiado grande.');
+  if (der.length > MAX_DER) throw new Error(tr('El certificado es demasiado grande.'));
   const top = readNode(der, 0);
-  if (top.hdr + top.len !== der.length) throw new Error('Hay datos de más tras el certificado: el formato no es el esperado.');
-  const [tbs, sigAlg, sigVal] = children(expectTag(top, 16, 'un certificado (SEQUENCE)'));
-  expectTag(tbs, 16, 'el cuerpo del certificado (tbsCertificate)');
-  expectTag(sigVal, 3, 'la firma');
+  if (top.hdr + top.len !== der.length) throw new Error(tr('Hay datos de más tras el certificado: el formato no es el esperado.'));
+  const [tbs, sigAlg, sigVal] = children(expectTag(top, 16, tr('un certificado (SEQUENCE)')));
+  expectTag(tbs, 16, tr('el cuerpo del certificado (tbsCertificate)'));
+  expectTag(sigVal, 3, tr('la firma'));
   const f = children(tbs);
   let i = 0;
   let version = 1;
   if (f[0]?.cls === 2 && f[0].tag === 0) {
-    version = Number(bigFrom(expectTag(readNode(f[0].body, 0), 2, 'la versión').body)) + 1;
+    version = Number(bigFrom(expectTag(readNode(f[0].body, 0), 2, tr('la versión')).body)) + 1;
     i++;
   }
-  const serial = expectTag(f[i++], 2, 'el número de serie');
-  const tbsSigAlg = expectTag(f[i++], 16, 'el algoritmo de firma');
+  const serial = expectTag(f[i++], 2, tr('el número de serie'));
+  const tbsSigAlg = expectTag(f[i++], 16, tr('el algoritmo de firma'));
   const issuerN = f[i++];
-  const validity = expectTag(f[i++], 16, 'la validez');
+  const validity = expectTag(f[i++], 16, tr('la validez'));
   const subjectN = f[i++];
   const spki = f[i++];
-  if (!issuerN || !subjectN || !spki) throw new Error('Estructura no válida: faltan campos del certificado.');
+  if (!issuerN || !subjectN || !spki) throw new Error(tr('Estructura no válida: faltan campos del certificado.'));
 
   const sigOid = oidOf(children(sigAlg)[0]);
   const sigOid2 = oidOf(children(tbsSigAlg)[0]);
@@ -452,7 +453,8 @@ export async function parseCertificate(der: Uint8Array): Promise<X509Cert> {
   const issuer = parseName(issuerN);
   const subject = parseName(subjectN);
   const warnings: string[] = [];
-  if (sigOid !== sigOid2) warnings.push('El algoritmo de firma de la cabecera no coincide con el del cuerpo: el certificado es inválido.');
+  if (sigOid !== sigOid2)
+    warnings.push(tr('El algoritmo de firma de la cabecera no coincide con el del cuerpo: el certificado es inválido.'));
   const key = parseSpki(spki);
   warnings.push(...key.warnings);
 
@@ -494,22 +496,22 @@ export async function parseCertificate(der: Uint8Array): Promise<X509Cert> {
   // Extensiones ([3] EXPLICIT)
   const extWrap = f.slice(i).find((n) => n.cls === 2 && n.tag === 3);
   if (extWrap) {
-    const list = children(expectTag(readNode(extWrap.body, 0), 16, 'la lista de extensiones'));
+    const list = children(expectTag(readNode(extWrap.body, 0), 16, tr('la lista de extensiones')));
     const seen = new Set<string>();
     for (const e of list) {
-      const parts = children(expectTag(e, 16, 'una extensión'));
+      const parts = children(expectTag(e, 16, tr('una extensión')));
       const oid = oidOf(parts[0]);
       const critical = parts[1]?.tag === 1 ? parts[1].body[0] !== 0 : false;
       const value = parts[parts[1]?.tag === 1 ? 2 : 1];
-      expectTag(value, 4, 'el valor de la extensión (OCTET STRING)');
-      if (seen.has(oid)) warnings.push(`La extensión ${EXT_NAMES[oid] ?? oid} aparece más de una vez: el certificado es inválido.`);
+      expectTag(value, 4, tr('el valor de la extensión (OCTET STRING)'));
+      if (seen.has(oid)) warnings.push(tr('La extensión {0} aparece más de una vez: el certificado es inválido.', EXT_NAMES[oid] ?? oid));
       seen.add(oid);
       cert.extensions.push({ oid, name: EXT_NAMES[oid] ?? oid, critical });
       if (critical) cert.criticalExts.push(EXT_NAMES[oid] ?? oid);
       try {
         decodeExtension(cert, oid, readNode(value.body, 0));
       } catch (err) {
-        warnings.push(`No se pudo leer la extensión ${EXT_NAMES[oid] ?? oid}: ${(err as Error).message}`);
+        warnings.push(tr('No se pudo leer la extensión {0}: {1}', EXT_NAMES[oid] ?? oid, (err as Error).message));
       }
     }
   }
@@ -604,24 +606,27 @@ export const fmtDate = iso;
 function addWarnings(c: X509Cert, sigOid: string) {
   const w = c.warnings;
   if (WEAK_SIG.has(sigOid))
-    w.push(`Firma con ${c.sigAlgorithm}: algoritmo débil (colisiones conocidas); los navegadores rechazan estos certificados.`);
-  if (c.version !== 3 && c.extensions.length) w.push(`Versión ${c.version} con extensiones: solo la v3 puede llevarlas.`);
-  if (c.notAfter < c.notBefore) w.push('La fecha de fin es anterior a la de inicio: el certificado es inválido.');
+    w.push(tr('Firma con {0}: algoritmo débil (colisiones conocidas); los navegadores rechazan estos certificados.', c.sigAlgorithm));
+  if (c.version !== 3 && c.extensions.length) w.push(tr('Versión {0} con extensiones: solo la v3 puede llevarlas.', c.version));
+  if (c.notAfter < c.notBefore) w.push(tr('La fecha de fin es anterior a la de inicio: el certificado es inválido.'));
   const days = (c.notAfter.getTime() - c.notBefore.getTime()) / DAY;
   const isLeafTls = c.isCa !== true && (c.extKeyUsage.length === 0 || c.extKeyUsage.some((e) => e.startsWith('serverAuth')));
   if (isLeafTls && !c.selfSigned && days > 398.5 && c.notBefore.getTime() >= Date.UTC(2020, 8, 1))
     w.push(
-      `Validez de ${Math.round(days)} días: los certificados TLS públicos emitidos desde septiembre de 2020 no pueden superar 398 días.`,
+      tr(
+        'Validez de {0} días: los certificados TLS públicos emitidos desde septiembre de 2020 no pueden superar 398 días.',
+        Math.round(days),
+      ),
     );
   if (isLeafTls && c.version === 3 && !c.san.length)
-    w.push('Sin subjectAltName: los navegadores modernos ignoran el CN y rechazarían este certificado para un sitio web.');
+    w.push(tr('Sin subjectAltName: los navegadores modernos ignoran el CN y rechazarían este certificado para un sitio web.'));
   if (c.isCa && c.keyUsage.length && !c.keyUsage.includes('keyCertSign'))
-    w.push('Es una CA (basicConstraints) pero keyUsage no incluye keyCertSign.');
+    w.push(tr('Es una CA (basicConstraints) pero keyUsage no incluye keyCertSign.'));
   if (c.isCa === false && c.keyUsage.includes('keyCertSign'))
-    w.push('keyUsage incluye keyCertSign pero basicConstraints dice que no es una CA.');
-  if (c.isCa && !c.criticalExts.includes('basicConstraints')) w.push('basicConstraints de una CA debería estar marcada como crítica.');
+    w.push(tr('keyUsage incluye keyCertSign pero basicConstraints dice que no es una CA.'));
+  if (c.isCa && !c.criticalExts.includes('basicConstraints')) w.push(tr('basicConstraints de una CA debería estar marcada como crítica.'));
   if (c.selfSigned && c.isCa !== true)
-    w.push('Autofirmado: ningún cliente lo aceptará salvo que lo instales como de confianza (no es de una CA).');
+    w.push(tr('Autofirmado: ningún cliente lo aceptará salvo que lo instales como de confianza (no es de una CA).'));
 }
 
 /** Estado de validez respecto a «ahora». */
@@ -630,11 +635,11 @@ export function validity(c: X509Cert, now = new Date()): { status: 'valid' | 'ex
   if (now < c.notBefore)
     return {
       status: 'not-yet',
-      text: `⚠ Todavía no es válido (empieza en ${Math.ceil((c.notBefore.getTime() - now.getTime()) / DAY)} días)`,
+      text: tr('⚠ Todavía no es válido (empieza en {0} días)', Math.ceil((c.notBefore.getTime() - now.getTime()) / DAY)),
     };
-  if (now > c.notAfter) return { status: 'expired', text: `⚠ CADUCADO hace ${Math.floor(-left)} días` };
-  const t = left < 1 ? 'caduca en menos de un día' : `caduca en ${Math.floor(left)} días`;
-  return { status: 'valid', text: `Vigente: ${t}${left <= 30 ? ' ⚠ renovar pronto' : ''}` };
+  if (now > c.notAfter) return { status: 'expired', text: tr('⚠ CADUCADO hace {0} días', Math.floor(-left)) };
+  const t = left < 1 ? tr('caduca en menos de un día') : tr('caduca en {0} días', Math.floor(left));
+  return { status: 'valid', text: tr('Vigente: {0}{1}', t, left <= 30 ? tr(' ⚠ renovar pronto') : '') };
 }
 
 // ───────────── Entrada (PEM / Base64 / hex) ─────────────
@@ -642,28 +647,30 @@ const PRIVATE_RE = /-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----|^PuTTY-User-Key-File-|
 
 export function extractDer(input: string): Uint8Array[] {
   const text = input.trim();
-  if (!text) throw new Error('Pega un certificado en formato PEM («-----BEGIN CERTIFICATE-----»), o uno o varios en cadena.');
+  if (!text) throw new Error(tr('Pega un certificado en formato PEM («-----BEGIN CERTIFICATE-----»), o uno o varios en cadena.'));
   // El mensaje no repite nada del contenido pegado.
   if (PRIVATE_RE.test(text))
     throw new Error(
-      'Esto contiene una clave PRIVADA. No la pegues en ninguna web: esta herramienta solo analiza certificados públicos. Si ya la has pegado en algún sitio, considérala comprometida y genérala de nuevo.',
+      tr(
+        'Esto contiene una clave PRIVADA. No la pegues en ninguna web: esta herramienta solo analiza certificados públicos. Si ya la has pegado en algún sitio, considérala comprometida y genérala de nuevo.',
+      ),
     );
   if (/-----BEGIN (?:NEW )?CERTIFICATE REQUEST-----/.test(text))
-    throw new Error('Esto es una solicitud de firma (CSR), no un certificado. Pega el certificado ya emitido.');
+    throw new Error(tr('Esto es una solicitud de firma (CSR), no un certificado. Pega el certificado ya emitido.'));
   if (/-----BEGIN (?:TRUSTED )?CERTIFICATE-----/.test(text) === false && /-----BEGIN [A-Z0-9 ]+-----/.test(text))
     throw new Error(
-      'Solo se admiten bloques «CERTIFICATE». Para otro tipo de PEM (clave pública, CRL…) usa la herramienta correspondiente.',
+      tr('Solo se admiten bloques «CERTIFICATE». Para otro tipo de PEM (clave pública, CRL…) usa la herramienta correspondiente.'),
     );
 
   const blocks = [...text.matchAll(/-----BEGIN (?:TRUSTED )?CERTIFICATE-----([\s\S]*?)-----END (?:TRUSTED )?CERTIFICATE-----/g)];
   if (blocks.length) {
-    if (blocks.length > MAX_CERTS) throw new Error(`Demasiados certificados (${blocks.length}): el máximo son ${MAX_CERTS}.`);
+    if (blocks.length > MAX_CERTS) throw new Error(tr('Demasiados certificados ({0}): el máximo son {1}.', blocks.length, MAX_CERTS));
     return blocks.map((m, k) => {
       const body = m[1].replace(/^[A-Za-z-]+:.*$/gm, '').replace(/\s+/g, '');
       try {
         return fromBase64(body);
       } catch {
-        throw new Error(`Certificado ${k + 1}: el Base64 no es válido.`);
+        throw new Error(tr('Certificado {0}: el Base64 no es válido.', k + 1));
       }
     });
   }
@@ -673,7 +680,7 @@ export function extractDer(input: string): Uint8Array[] {
     return [Uint8Array.from(h.match(/../g)!, (x) => parseInt(x, 16))];
   }
   if (/^[A-Za-z0-9+/_-]+={0,2}$/.test(compact) && compact.length >= 60) return [fromBase64(compact)];
-  throw new Error('No es un certificado. Formato esperado: PEM («-----BEGIN CERTIFICATE-----…»), o el DER en Base64 o hexadecimal.');
+  throw new Error(tr('No es un certificado. Formato esperado: PEM («-----BEGIN CERTIFICATE-----…»), o el DER en Base64 o hexadecimal.'));
 }
 
 export async function inspectCertificates(input: string): Promise<X509Cert[]> {
@@ -683,7 +690,7 @@ export async function inspectCertificates(input: string): Promise<X509Cert[]> {
     try {
       out.push(await parseCertificate(d));
     } catch (e) {
-      throw new Error((ders.length > 1 ? `Certificado ${i + 1}: ` : '') + (e as Error).message);
+      throw new Error((ders.length > 1 ? tr('Certificado {0}: ', i + 1) : '') + (e as Error).message);
     }
   }
   return out;
@@ -697,13 +704,22 @@ export function chainNotes(certs: X509Cert[]): string[] {
       b = certs[i + 1];
     if (a.issuer.text !== b.subject.text)
       notes.push(
-        `El certificado ${i + 1} no lo emitió el ${i + 2}: el emisor («${a.issuer.text}») no coincide con el sujeto del siguiente.`,
+        tr(
+          'El certificado {0} no lo emitió el {1}: el emisor («{2}») no coincide con el sujeto del siguiente.',
+          i + 1,
+          i + 2,
+          a.issuer.text,
+        ),
       );
     else if (a.authorityKeyId && b.subjectKeyId && a.authorityKeyId !== b.subjectKeyId)
       notes.push(
-        `El certificado ${i + 1} dice estar firmado por una clave (AKI) distinta de la del ${i + 2} (SKI): el nombre coincide pero no la clave.`,
+        tr(
+          'El certificado {0} dice estar firmado por una clave (AKI) distinta de la del {1} (SKI): el nombre coincide pero no la clave.',
+          i + 1,
+          i + 2,
+        ),
       );
-    if (b.isCa === false) notes.push(`El certificado ${i + 2} actúa de emisor pero no es una CA (basicConstraints).`);
+    if (b.isCa === false) notes.push(tr('El certificado {0} actúa de emisor pero no es una CA (basicConstraints).', i + 2));
   }
   return notes;
 }

@@ -1,3 +1,4 @@
+import { tr } from '../../i18n/core';
 // Punycode (RFC 3492) para etiquetas de dominio internacionalizadas.
 const BASE = 36,
   TMIN = 1,
@@ -66,7 +67,7 @@ export function punyDecode(input: string): string {
     for (let w = 1, k = BASE; ; k += BASE) {
       const c = input.charCodeAt(idx++);
       const d = c >= 48 && c <= 57 ? c - 22 : c >= 65 && c <= 90 ? c - 65 : c >= 97 && c <= 122 ? c - 97 : NaN;
-      if (Number.isNaN(d)) throw new Error('Punycode no válido.');
+      if (Number.isNaN(d)) throw new Error(tr('Punycode no válido.'));
       i += d * w;
       const t = thr(k, bias);
       if (d < t) break;

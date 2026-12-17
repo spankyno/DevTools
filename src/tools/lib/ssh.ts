@@ -1,5 +1,6 @@
 import { fromBase64 } from './bytes';
 import { md5 } from './md5';
+import { tr } from '../../i18n/core';
 
 /** Análisis de claves PÚBLICAS SSH (formato OpenSSH / authorized_keys y RFC 4716). Nunca acepta claves privadas. */
 export type SshKey = {
@@ -29,14 +30,14 @@ class Reader {
     return this.b.length - this.i;
   }
   u32(): number {
-    if (this.rest < 4) throw new Error('La clave está truncada o dañada.');
+    if (this.rest < 4) throw new Error(tr('La clave está truncada o dañada.'));
     const v = ((this.b[this.i] << 24) | (this.b[this.i + 1] << 16) | (this.b[this.i + 2] << 8) | this.b[this.i + 3]) >>> 0;
     this.i += 4;
     return v;
   }
   bytes(): Uint8Array {
     const n = this.u32();
-    if (n > this.rest) throw new Error('La clave está truncada o dañada (longitud interna incorrecta).');
+    if (n > this.rest) throw new Error(tr('La clave está truncada o dañada (longitud interna incorrecta).'));
     const out = this.b.subarray(this.i, this.i + n);
     this.i += n;
     return out;
@@ -80,11 +81,13 @@ function describe(type: string, blob: Uint8Array) {
     const n = r.bytes();
     bits = bitLength(n);
     const ev = big(e);
-    details.push(`Exponente público: ${ev}`);
+    details.push(tr('Exponente público: {0}', ev));
     if (bits < 2048)
-      warnings.push(`RSA de ${bits} bits: demasiado corta, se considera insegura. Genera una nueva (Ed25519, o RSA de 3072 bits o más).`);
-    else if (bits < 3072) details.push('2048 bits es aceptable hoy; para claves nuevas lo habitual es Ed25519.');
-    if (ev < 65537n) warnings.push(`Exponente público inusualmente pequeño (${ev}): el estándar es 65537.`);
+      warnings.push(
+        tr('RSA de {0} bits: demasiado corta, se considera insegura. Genera una nueva (Ed25519, o RSA de 3072 bits o más).', bits),
+      );
+    else if (bits < 3072) details.push(tr('2048 bits es aceptable hoy; para claves nuevas lo habitual es Ed25519.'));
+    if (ev < 65537n) warnings.push(tr('Exponente público inusualmente pequeño ({0}): el estándar es 65537.', ev));
   } else if (inner === 'ssh-dss') {
     algorithm = 'DSA';
     const p = r.bytes();
@@ -92,49 +95,49 @@ function describe(type: string, blob: Uint8Array) {
     r.bytes(); // g
     r.bytes(); // y
     bits = bitLength(p);
-    warnings.push('DSA está obsoleto: OpenSSH lo desactiva por defecto desde la versión 7.0 y solo admite claves de 1024 bits.');
+    warnings.push(tr('DSA está obsoleto: OpenSSH lo desactiva por defecto desde la versión 7.0 y solo admite claves de 1024 bits.'));
   } else if (inner === 'ssh-ed25519') {
     algorithm = 'Ed25519';
     const k = r.bytes();
     bits = 256;
-    if (k.length !== 32) warnings.push(`La clave Ed25519 debería medir 32 bytes y mide ${k.length}: está dañada.`);
+    if (k.length !== 32) warnings.push(tr('La clave Ed25519 debería medir 32 bytes y mide {0}: está dañada.', k.length));
   } else if (inner.startsWith('ecdsa-sha2-')) {
     const curve = r.string();
     const point = r.bytes();
     const nominal = CURVES[curve];
-    algorithm = 'ECDSA ' + (nominal ? 'P-' + nominal : curve);
+    algorithm = tr('ECDSA ') + (nominal ? 'P-' + nominal : curve);
     bits = nominal ?? null;
-    details.push(`Curva: ${curve}`);
-    if (!nominal) warnings.push(`Curva desconocida: «${curve}».`);
+    details.push(tr('Curva: {0}', curve));
+    if (!nominal) warnings.push(tr('Curva desconocida: «{0}».', curve));
     else {
-      if (inner !== `ecdsa-sha2-${curve}`) warnings.push(`El tipo (${inner}) no coincide con la curva (${curve}).`);
+      if (inner !== `ecdsa-sha2-${curve}`) warnings.push(tr('El tipo ({0}) no coincide con la curva ({1}).', inner, curve));
       if (point[0] !== 4 || point.length !== 1 + 2 * Math.ceil(nominal / 8))
-        warnings.push('El punto de la curva no tiene el formato esperado (sin comprimir): la clave parece dañada.');
+        warnings.push(tr('El punto de la curva no tiene el formato esperado (sin comprimir): la clave parece dañada.'));
     }
   } else if (inner === 'sk-ssh-ed25519@openssh.com') {
-    algorithm = 'Ed25519 en clave de seguridad FIDO';
+    algorithm = tr('Ed25519 en clave de seguridad FIDO');
     r.bytes();
-    details.push(`Aplicación: ${r.string()}`);
+    details.push(tr('Aplicación: {0}', r.string()));
     bits = 256;
-    details.push('Clave de seguridad FIDO: la clave privada no sale del dispositivo.');
+    details.push(tr('Clave de seguridad FIDO: la clave privada no sale del dispositivo.'));
   } else if (inner === 'sk-ecdsa-sha2-nistp256@openssh.com') {
-    algorithm = 'ECDSA P-256 en clave de seguridad FIDO';
+    algorithm = tr('ECDSA P-256 en clave de seguridad FIDO');
     r.string();
     r.bytes();
-    details.push(`Aplicación: ${r.string()}`);
+    details.push(tr('Aplicación: {0}', r.string()));
     bits = 256;
-    details.push('Clave de seguridad FIDO: la clave privada no sale del dispositivo.');
+    details.push(tr('Clave de seguridad FIDO: la clave privada no sale del dispositivo.'));
   } else {
-    warnings.push(`Tipo de clave no reconocido («${inner}»): solo se calculan las huellas.`);
+    warnings.push(tr('Tipo de clave no reconocido («{0}»): solo se calculan las huellas.', inner));
   }
-  if (inner !== type) warnings.push(`El tipo declarado en la línea (${type}) no coincide con el contenido de la clave (${inner}).`);
-  if (r.rest > 0) warnings.push(`Hay ${r.rest} bytes de más tras la clave: el formato no es el esperado.`);
+  if (inner !== type) warnings.push(tr('El tipo declarado en la línea ({0}) no coincide con el contenido de la clave ({1}).', type, inner));
+  if (r.rest > 0) warnings.push(tr('Hay {0} bytes de más tras la clave: el formato no es el esperado.', r.rest));
   return { algorithm, bits, details, warnings };
 }
 
 async function analyse(type: string, b64: string, comment: string, options: string): Promise<SshKey> {
   const blob = fromBase64(b64);
-  if (blob.length < 8) throw new Error('La clave está truncada o dañada.');
+  if (blob.length < 8) throw new Error(tr('La clave está truncada o dañada.'));
   const d = describe(type, blob);
   return { options, type, ...d, comment, sha256: await sha256b64(blob), md5: md5colon(blob), blobBytes: blob.length };
 }
@@ -187,14 +190,16 @@ const rfc4716 = (block: string): { b64: string; comment: string } => {
 
 export async function inspectSshKeys(input: string): Promise<SshKey[]> {
   const text = input.trim();
-  if (!text) throw new Error('Pega una o varias claves públicas SSH (una por línea).');
+  if (!text) throw new Error(tr('Pega una o varias claves públicas SSH (una por línea).'));
   if (/-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----/.test(text) || /^PuTTY-User-Key-File-/m.test(text))
     throw new Error(
-      'Esto parece una clave PRIVADA. No la pegues en ninguna web: esta herramienta solo analiza claves públicas (ssh-ed25519 AAAA…, ssh-rsa AAAA…). Si ya la has pegado en algún sitio, considérala comprometida y genera una nueva.',
+      tr(
+        'Esto parece una clave PRIVADA. No la pegues en ninguna web: esta herramienta solo analiza claves públicas (ssh-ed25519 AAAA…, ssh-rsa AAAA…). Si ya la has pegado en algún sitio, considérala comprometida y genera una nueva.',
+      ),
     );
   if (/-----BEGIN (?:RSA )?PUBLIC KEY-----/.test(text))
     throw new Error(
-      'Formato PEM no soportado. Conviértelo antes con: ssh-keygen -i -m PKCS8 -f clave.pem (o -m PEM para «RSA PUBLIC KEY»).',
+      tr('Formato PEM no soportado. Conviértelo antes con: ssh-keygen -i -m PKCS8 -f clave.pem (o -m PEM para «RSA PUBLIC KEY»).'),
     );
 
   const out: SshKey[] = [];
@@ -209,12 +214,12 @@ export async function inspectSshKeys(input: string): Promise<SshKey[]> {
     return out;
   }
   const lines = text.split(/\r?\n/).filter((l) => l.trim() && !l.trim().startsWith('#'));
-  if (lines.length > MAX_KEYS) throw new Error(`Demasiadas claves (${lines.length}): el máximo son ${MAX_KEYS}.`);
+  if (lines.length > MAX_KEYS) throw new Error(tr('Demasiadas claves ({0}): el máximo son {1}.', lines.length, MAX_KEYS));
   for (const [i, line] of lines.entries()) {
-    const where = lines.length > 1 ? `Línea ${i + 1}: ` : '';
-    if (line.length > MAX_LINE) throw new Error(`${where}la línea es demasiado larga para ser una clave pública.`);
+    const where = lines.length > 1 ? tr('Línea {0}: ', i + 1) : '';
+    if (line.length > MAX_LINE) throw new Error(tr('{0}la línea es demasiado larga para ser una clave pública.', where));
     const p = splitLine(line);
-    if (!p) throw new Error(`${where}no es una clave pública SSH. Formato esperado: «ssh-ed25519 AAAA… comentario».`);
+    if (!p) throw new Error(tr('{0}no es una clave pública SSH. Formato esperado: «ssh-ed25519 AAAA… comentario».', where));
     try {
       out.push(await analyse(p.type, p.b64, p.comment, p.options));
     } catch (e) {

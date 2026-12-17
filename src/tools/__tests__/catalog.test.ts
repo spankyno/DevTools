@@ -91,3 +91,18 @@ describe('la aplicación no importa el registro ansioso', () => {
     expect(offenders).toEqual([]);
   });
 });
+
+// La unidad de carga es el archivo de src/tools/defs/: un archivo por categoría, para que abrir una herramienta
+// solo descargue herramientas de su propia categoría (y para que el inglés se traduzca archivo a archivo).
+describe('definiciones agrupadas por categoría', () => {
+  it('cada archivo de defs/ contiene una sola categoría y cada categoría vive en un solo archivo', () => {
+    const porArchivo = new Map<string, Set<string>>();
+    const porCategoria = new Map<string, Set<string>>();
+    for (const t of tools) {
+      porArchivo.set(t.file, (porArchivo.get(t.file) ?? new Set()).add(t.category));
+      porCategoria.set(t.category, (porCategoria.get(t.category) ?? new Set()).add(t.file));
+    }
+    for (const [file, cats] of porArchivo) expect([...cats], `${file}.ts mezcla categorías`).toHaveLength(1);
+    for (const [cat, files] of porCategoria) expect([...files], `«${cat}» está repartida en varios archivos`).toHaveLength(1);
+  });
+});

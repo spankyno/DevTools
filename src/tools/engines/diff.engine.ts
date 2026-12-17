@@ -1,3 +1,4 @@
+import { tr } from '../../i18n/core';
 export type DiffJob = { a: string; b: string; mode: string; ws: boolean; context: number };
 
 const norm = (s: string) => (s === '' || s.endsWith('\n') ? s : s + '\n');
@@ -6,10 +7,10 @@ export default async function run(j: DiffJob): Promise<string> {
   const D = await import('diff');
   const a = j.a.replace(/\r\n/g, '\n'),
     b = j.b.replace(/\r\n/g, '\n');
-  const same = '✓ Sin diferencias.';
+  const same = tr('✓ Sin diferencias.');
   if (j.mode === 'patch') {
     const ctx = Math.min(20, Math.max(0, Math.floor(Number(j.context)) || 0));
-    const p = D.createTwoFilesPatch('a/texto', 'b/texto', norm(a), norm(b), '', '', { context: ctx, ignoreWhitespace: j.ws });
+    const p = D.createTwoFilesPatch(tr('a/texto'), tr('b/texto'), norm(a), norm(b), '', '', { context: ctx, ignoreWhitespace: j.ws });
     return p.includes('@@') ? p.replace(/^=+\n/, '') : same;
   }
   if (j.mode === 'words' || j.mode === 'chars') {

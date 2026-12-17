@@ -2,74 +2,45 @@ import type { ToolDef } from '../types';
 import { randomInt } from '../lib/bytes';
 import { readTable } from '../lib/csv';
 import { DIALECTS, insertStatements, quoteIdent, type Dialect } from '../lib/sql';
+import { tr } from '../../i18n/core';
 
 // ───────────── data ─────────────
 
 // ───────────── SQL real (SQLite WASM) ─────────────
-const secondsOpt = { id: 'seconds', label: 'Tiempo máx. (s)', type: 'number' as const, default: 5, min: 1, max: 30 };
+const secondsOpt = { id: 'seconds', label: tr('Tiempo máx. (s)'), type: 'number' as const, default: 5, min: 1, max: 30 };
 const timeoutOf = (o: Record<string, unknown>) => clampInt(o.seconds, 1, 30, 5) * 1000; // clampInt se define más abajo: solo se llama dentro de run()
 
-const SAMPLE_SCRIPT = `-- Cada ejecución crea una base de datos SQLite nueva en memoria.
-CREATE TABLE empleados (id INTEGER PRIMARY KEY, nombre TEXT, depto TEXT, salario REAL, alta DATE);
-INSERT INTO empleados (nombre, depto, salario, alta) VALUES
-  ('Ana', 'Ventas', 3200, '2021-03-15'),
-  ('Luis', 'Ventas', 2900, '2022-07-01'),
-  ('Marta', 'IT', 4100, '2020-01-10'),
-  ('Pablo', 'IT', 3800, '2023-02-20'),
-  ('Sofía', 'RRHH', 3000, '2019-11-05');
-
-SELECT depto, count(*) AS personas, round(avg(salario), 1) AS media
-FROM empleados GROUP BY depto ORDER BY media DESC;
-
-SELECT nombre, depto, salario,
-       rank() OVER (PARTITION BY depto ORDER BY salario DESC) AS puesto
-FROM empleados ORDER BY depto, puesto;`;
-
-const SAMPLE_DDL = `CREATE TABLE clientes (
-  id INTEGER PRIMARY KEY,
-  nombre TEXT NOT NULL,
-  email TEXT UNIQUE
+const SAMPLE_SCRIPT = tr(
+  "-- Cada ejecución crea una base de datos SQLite nueva en memoria.\nCREATE TABLE empleados (id INTEGER PRIMARY KEY, nombre TEXT, depto TEXT, salario REAL, alta DATE);\nINSERT INTO empleados (nombre, depto, salario, alta) VALUES\n  ('Ana', 'Ventas', 3200, '2021-03-15'),\n  ('Luis', 'Ventas', 2900, '2022-07-01'),\n  ('Marta', 'IT', 4100, '2020-01-10'),\n  ('Pablo', 'IT', 3800, '2023-02-20'),\n  ('Sofía', 'RRHH', 3000, '2019-11-05');\n\nSELECT depto, count(*) AS personas, round(avg(salario), 1) AS media\nFROM empleados GROUP BY depto ORDER BY media DESC;\n\nSELECT nombre, depto, salario,\n       rank() OVER (PARTITION BY depto ORDER BY salario DESC) AS puesto\nFROM empleados ORDER BY depto, puesto;",
 );
-CREATE TABLE pedidos (
-  id INTEGER PRIMARY KEY,
-  cliente_id INTEGER NOT NULL REFERENCES clientes(id) ON DELETE CASCADE,
-  creado TEXT DEFAULT CURRENT_TIMESTAMP,
-  total REAL
+
+const SAMPLE_DDL = tr(
+  'CREATE TABLE clientes (\n  id INTEGER PRIMARY KEY,\n  nombre TEXT NOT NULL,\n  email TEXT UNIQUE\n);\nCREATE TABLE pedidos (\n  id INTEGER PRIMARY KEY,\n  cliente_id INTEGER NOT NULL REFERENCES clientes(id) ON DELETE CASCADE,\n  creado TEXT DEFAULT CURRENT_TIMESTAMP,\n  total REAL\n);\nCREATE TABLE lineas (\n  pedido_id INTEGER REFERENCES pedidos(id),\n  producto TEXT,\n  cantidad INTEGER NOT NULL DEFAULT 1,\n  PRIMARY KEY (pedido_id, producto)\n);\nCREATE INDEX idx_pedidos_cliente ON pedidos(cliente_id, creado);\nCREATE VIEW resumen AS\n  SELECT c.nombre, count(p.id) AS pedidos\n  FROM clientes c LEFT JOIN pedidos p ON p.cliente_id = c.id GROUP BY c.id;',
 );
-CREATE TABLE lineas (
-  pedido_id INTEGER REFERENCES pedidos(id),
-  producto TEXT,
-  cantidad INTEGER NOT NULL DEFAULT 1,
-  PRIMARY KEY (pedido_id, producto)
-);
-CREATE INDEX idx_pedidos_cliente ON pedidos(cliente_id, creado);
-CREATE VIEW resumen AS
-  SELECT c.nombre, count(p.id) AS pedidos
-  FROM clientes c LEFT JOIN pedidos p ON p.cliente_id = c.id GROUP BY c.id;`;
 
 const tools0: ToolDef[] = [
   {
     id: 'sql',
     name: 'SQL Formatter',
-    desc: 'Formatea consultas SQL con el dialecto que elijas.',
+    desc: tr('Formatea consultas SQL con el dialecto que elijas.'),
     category: 'Bases de datos',
     icon: '▤',
     sample: 'select id, name from users where active = true order by id desc;',
     options: [
       {
         id: 'dialect',
-        label: 'Dialecto',
+        label: tr('Dialecto'),
         type: 'select',
         default: 'sql',
         choices: [
-          { value: 'sql', label: 'SQL estándar' },
+          { value: 'sql', label: tr('SQL estándar') },
           { value: 'postgresql', label: 'PostgreSQL' },
           { value: 'mysql', label: 'MySQL' },
           { value: 'sqlite', label: 'SQLite' },
           { value: 'transactsql', label: 'SQL Server' },
         ],
       },
-      { id: 'upper', label: 'Palabras clave en mayúsculas', type: 'checkbox', default: true },
+      { id: 'upper', label: tr('Palabras clave en mayúsculas'), type: 'checkbox', default: true },
     ],
     async run(input, _e, o) {
       const { format } = await import('sql-formatter'); // carga diferida: solo al ejecutar
@@ -79,30 +50,34 @@ const tools0: ToolDef[] = [
   {
     id: 'sql-play',
     name: 'SQL Playground',
-    desc: 'Ejecuta SQL de verdad (SQLite en tu navegador): crea tablas, inserta datos y consulta con joins, ventanas y JSON.',
+    desc: tr('Ejecuta SQL de verdad (SQLite en tu navegador): crea tablas, inserta datos y consulta con joins, ventanas y JSON.'),
     category: 'Bases de datos',
     icon: '⌘',
     sample: SAMPLE_SCRIPT,
-    inputLabel: 'Script SQL (varias sentencias separadas por «;»)',
+    inputLabel: tr('Script SQL (varias sentencias separadas por «;»)'),
     options: [
       {
         id: 'format',
-        label: 'Resultado',
+        label: tr('Resultado'),
         type: 'select',
         default: 'table',
         choices: [
-          { value: 'table', label: 'Tablas' },
-          { value: 'json', label: 'JSON (todas las sentencias)' },
-          { value: 'csv', label: 'CSV (la última consulta)' },
+          { value: 'table', label: tr('Tablas') },
+          { value: 'json', label: tr('JSON (todas las sentencias)') },
+          { value: 'csv', label: tr('CSV (la última consulta)') },
         ],
       },
-      { id: 'maxRows', label: 'Máx. filas por consulta', type: 'number', default: 200, min: 1, max: 5000 },
+      { id: 'maxRows', label: tr('Máx. filas por consulta'), type: 'number', default: 200, min: 1, max: 5000 },
       secondsOpt,
     ],
-    hint: 'Motor: SQLite (WASM) dentro de un Worker. Cada ejecución crea una base de datos NUEVA en memoria y la descarta: no se guarda nada ni se contacta con ningún servidor. Límites: 64 MB de memoria, 1.000 sentencias y el tiempo máximo indicado (pasado ese tiempo la consulta se cancela y la página sigue funcionando).',
-    tip: 'Es SQLite, no PostgreSQL ni MySQL: algunas funciones y tipos difieren. Los enteros mayores de 2^53 se muestran exactos. Sin FTS5.',
+    hint: tr(
+      'Motor: SQLite (WASM) dentro de un Worker. Cada ejecución crea una base de datos NUEVA en memoria y la descarta: no se guarda nada ni se contacta con ningún servidor. Límites: 64 MB de memoria, 1.000 sentencias y el tiempo máximo indicado (pasado ese tiempo la consulta se cancela y la página sigue funcionando).',
+    ),
+    tip: tr(
+      'Es SQLite, no PostgreSQL ni MySQL: algunas funciones y tipos difieren. Los enteros mayores de 2^53 se muestran exactos. Sin FTS5.',
+    ),
     async run(input, _e, o) {
-      if (!input.trim()) throw new Error('Escribe una o varias sentencias SQL (hay un ejemplo en «Cargar muestra»).');
+      if (!input.trim()) throw new Error(tr('Escribe una o varias sentencias SQL (hay un ejemplo en «Cargar muestra»).'));
       const { execSql } = await import('../lib/sqlclient');
       const f = await import('../lib/sqlformat');
       const res = await execSql(input, { timeoutMs: timeoutOf(o), maxRows: clampInt(o.maxRows, 1, 5000, 200) });
@@ -114,19 +89,21 @@ const tools0: ToolDef[] = [
   {
     id: 'sql-json',
     name: 'SQL to JSON',
-    desc: 'Ejecuta un script SQL y convierte el resultado de la última consulta en un array JSON de objetos.',
+    desc: tr('Ejecuta un script SQL y convierte el resultado de la última consulta en un array JSON de objetos.'),
     category: 'Bases de datos',
     icon: '{}',
     sample: SAMPLE_SCRIPT,
-    inputLabel: 'Script SQL (termina con el SELECT que quieres exportar)',
+    inputLabel: tr('Script SQL (termina con el SELECT que quieres exportar)'),
     options: [
-      { id: 'compact', label: 'Compacto (sin sangría)', type: 'checkbox', default: false },
-      { id: 'maxRows', label: 'Máx. filas', type: 'number', default: 5000, min: 1, max: 100000 },
+      { id: 'compact', label: tr('Compacto (sin sangría)'), type: 'checkbox', default: false },
+      { id: 'maxRows', label: tr('Máx. filas'), type: 'number', default: 5000, min: 1, max: 100000 },
       secondsOpt,
     ],
-    hint: 'Útil para pasar datos de prueba (INSERT…) a JSON, o para comprobar qué devolvería una consulta. Los BLOB salen como «base64:…» y los enteros mayores de 2^53 como cadena. Si el resultado supera «Máx. filas» da un error en vez de recortarlo en silencio.',
+    hint: tr(
+      'Útil para pasar datos de prueba (INSERT…) a JSON, o para comprobar qué devolvería una consulta. Los BLOB salen como «base64:…» y los enteros mayores de 2^53 como cadena. Si el resultado supera «Máx. filas» da un error en vez de recortarlo en silencio.',
+    ),
     async run(input, _e, o) {
-      if (!input.trim()) throw new Error('Escribe un script SQL que termine con un SELECT.');
+      if (!input.trim()) throw new Error(tr('Escribe un script SQL que termine con un SELECT.'));
       const { execSql } = await import('../lib/sqlclient');
       const f = await import('../lib/sqlformat');
       const res = await execSql(input, { timeoutMs: timeoutOf(o), maxRows: clampInt(o.maxRows, 1, 100000, 5000) });
@@ -136,30 +113,32 @@ const tools0: ToolDef[] = [
   {
     id: 'sql-csv',
     name: 'SQL to CSV',
-    desc: 'Ejecuta un script SQL y exporta el resultado de la última consulta como CSV.',
+    desc: tr('Ejecuta un script SQL y exporta el resultado de la última consulta como CSV.'),
     category: 'Bases de datos',
     icon: '▤',
     sample: SAMPLE_SCRIPT,
-    inputLabel: 'Script SQL (termina con el SELECT que quieres exportar)',
+    inputLabel: tr('Script SQL (termina con el SELECT que quieres exportar)'),
     options: [
       {
         id: 'delimiter',
-        label: 'Separador',
+        label: tr('Separador'),
         type: 'select',
         default: ',',
         choices: [
-          { value: ',', label: 'Coma (,)' },
-          { value: ';', label: 'Punto y coma (;)' },
-          { value: '\t', label: 'Tabulador' },
+          { value: ',', label: tr('Coma (,)') },
+          { value: ';', label: tr('Punto y coma (;)') },
+          { value: '\t', label: tr('Tabulador') },
         ],
       },
-      { id: 'protect', label: 'Proteger fórmulas de hoja de cálculo', type: 'checkbox', default: false },
-      { id: 'maxRows', label: 'Máx. filas', type: 'number', default: 5000, min: 1, max: 100000 },
+      { id: 'protect', label: tr('Proteger fórmulas de hoja de cálculo'), type: 'checkbox', default: false },
+      { id: 'maxRows', label: tr('Máx. filas'), type: 'number', default: 5000, min: 1, max: 100000 },
       secondsOpt,
     ],
-    hint: 'RFC 4180: comillas dobles cuando hace falta. NULL sale como celda vacía. «Proteger fórmulas» antepone una comilla simple a los textos que empiezan por = + - @, para que Excel/Sheets no los ejecuten (CSV injection) si los datos no son de confianza.',
+    hint: tr(
+      'RFC 4180: comillas dobles cuando hace falta. NULL sale como celda vacía. «Proteger fórmulas» antepone una comilla simple a los textos que empiezan por = + - @, para que Excel/Sheets no los ejecuten (CSV injection) si los datos no son de confianza.',
+    ),
     async run(input, _e, o) {
-      if (!input.trim()) throw new Error('Escribe un script SQL que termine con un SELECT.');
+      if (!input.trim()) throw new Error(tr('Escribe un script SQL que termine con un SELECT.'));
       const { execSql } = await import('../lib/sqlclient');
       const f = await import('../lib/sqlformat');
       const res = await execSql(input, { timeoutMs: timeoutOf(o), maxRows: clampInt(o.maxRows, 1, 100000, 5000) });
@@ -169,7 +148,7 @@ const tools0: ToolDef[] = [
   {
     id: 'sql-schema',
     name: 'SQL Schema Viewer',
-    desc: 'Lee un script DDL (CREATE TABLE…) y muestra tablas, columnas, claves, índices y relaciones; también como diagrama Mermaid.',
+    desc: tr('Lee un script DDL (CREATE TABLE…) y muestra tablas, columnas, claves, índices y relaciones; también como diagrama Mermaid.'),
     category: 'Bases de datos',
     icon: '⛁',
     sample: SAMPLE_DDL,
@@ -177,19 +156,21 @@ const tools0: ToolDef[] = [
     options: [
       {
         id: 'format',
-        label: 'Salida',
+        label: tr('Salida'),
         type: 'select',
         default: 'text',
         choices: [
-          { value: 'text', label: 'Texto' },
-          { value: 'mermaid', label: 'Diagrama Mermaid (erDiagram)' },
+          { value: 'text', label: tr('Texto') },
+          { value: 'mermaid', label: tr('Diagrama Mermaid (erDiagram)') },
         ],
       },
       secondsOpt,
     ],
-    hint: 'SQLite interpreta el script (no es un analizador aproximado): lo que ves es el esquema real tras ejecutarlo. Usa la sintaxis de SQLite; para otros dialectos, adapta los tipos. El texto Mermaid se pega en cualquier editor compatible (GitHub, GitLab, Notion, mermaid.live).',
+    hint: tr(
+      'SQLite interpreta el script (no es un analizador aproximado): lo que ves es el esquema real tras ejecutarlo. Usa la sintaxis de SQLite; para otros dialectos, adapta los tipos. El texto Mermaid se pega en cualquier editor compatible (GitHub, GitLab, Notion, mermaid.live).',
+    ),
     async run(input, _e, o) {
-      if (!input.trim()) throw new Error('Pega un script con CREATE TABLE…');
+      if (!input.trim()) throw new Error(tr('Pega un script con CREATE TABLE…'));
       const { describeSchema } = await import('../lib/sqlclient');
       const m = await import('../lib/sqlschema');
       const res = await describeSchema(input, { timeoutMs: timeoutOf(o) });
@@ -204,12 +185,13 @@ const clampInt = (v: unknown, min: number, max: number, d: number) => {
   return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : d;
 };
 const tableName = (v: unknown) => {
-  const s = String(v).trim() || 'tabla';
-  if (!/^[\w$]+(\.[\w$]+)?$/.test(s)) throw new Error('Nombre de tabla no válido: usa letras, números y _ (opcionalmente esquema.tabla).');
+  const s = String(v).trim() || tr('tabla');
+  if (!/^[\w$]+(\.[\w$]+)?$/.test(s))
+    throw new Error(tr('Nombre de tabla no válido: usa letras, números y _ (opcionalmente esquema.tabla).'));
   return s;
 };
-const dialectOpt = { id: 'dialect', label: 'Dialecto', type: 'select' as const, default: 'postgres', choices: DIALECTS };
-const tableOpt = { id: 'table', label: 'Tabla', type: 'text' as const, default: 'usuarios' };
+const dialectOpt = { id: 'dialect', label: tr('Dialecto'), type: 'select' as const, default: 'postgres', choices: DIALECTS };
+const tableOpt = { id: 'table', label: tr('Tabla'), type: 'text' as const, default: tr('usuarios') };
 
 function minifySql(src: string): string {
   let out = '',
@@ -324,10 +306,21 @@ function sqlType(kind: Kind, maxLen: number, d: Dialect): string {
 }
 
 // ---------- Datos de prueba ----------
-const NOMBRES = ['Lucía', 'Mateo', 'Sofía', 'Daniel', 'Valeria', 'Hugo', 'Carla', 'Álvaro', 'Noa', 'Pablo', 'Elena', 'Iker'];
-const APELLIDOS = ['García', 'Martínez', 'López', 'Sánchez', 'Pérez', 'Gómez', 'Ruiz', 'Hernández', 'Díaz', 'Moreno'];
-const CIUDADES = ['Madrid', 'Barcelona', 'Valencia', 'Sevilla', 'Bilbao', 'Zaragoza', 'Málaga', 'Vigo'];
-const PAISES = ['España', 'México', 'Argentina', 'Chile', 'Colombia', 'Perú', 'Uruguay'];
+const NOMBRES = [tr('Lucía'), 'Mateo', tr('Sofía'), 'Daniel', 'Valeria', 'Hugo', 'Carla', tr('Álvaro'), 'Noa', 'Pablo', 'Elena', 'Iker'];
+const APELLIDOS = [
+  tr('García'),
+  tr('Martínez'),
+  tr('López'),
+  tr('Sánchez'),
+  tr('Pérez'),
+  tr('Gómez'),
+  'Ruiz',
+  tr('Hernández'),
+  tr('Díaz'),
+  'Moreno',
+];
+const CIUDADES = ['Madrid', 'Barcelona', 'Valencia', 'Sevilla', 'Bilbao', 'Zaragoza', tr('Málaga'), 'Vigo'];
+const PAISES = [tr('España'), tr('México'), 'Argentina', 'Chile', 'Colombia', tr('Perú'), 'Uruguay'];
 const PALABRAS = 'lorem ipsum dolor sit amet consectetur adipiscing elit sed eiusmod tempor labore magna aliqua'.split(' ');
 const pick = <T>(a: T[]) => a[randomInt(a.length)];
 const plain = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
@@ -385,12 +378,15 @@ function generator(type: string, args: string, rowIdx: number, ctx: Ctx): unknow
         .split('|')
         .map((x) => x.trim())
         .filter(Boolean);
-      if (!o.length) throw new Error('pick necesita opciones: pick(a|b|c)');
+      if (!o.length) throw new Error(tr('pick necesita opciones: pick(a|b|c)'));
       return pick(o);
     }
     default:
       throw new Error(
-        `Tipo desconocido «${type}». Tipos: id, int, float, name, surname, email, phone, bool, date, datetime, uuid, city, country, text, pick.`,
+        tr(
+          'Tipo desconocido «{0}». Tipos: id, int, float, name, surname, email, phone, bool, date, datetime, uuid, city, country, text, pick.',
+          type,
+        ),
       );
   }
 }
@@ -410,28 +406,29 @@ const tools1: ToolDef[] = [
   {
     id: 'sql-minify',
     name: 'SQL Minifier',
-    desc: 'Minifica SQL: quita comentarios y espacios sin tocar los textos entre comillas.',
+    desc: tr('Minifica SQL: quita comentarios y espacios sin tocar los textos entre comillas.'),
     category: 'Bases de datos',
     icon: '⇲',
-    sample:
+    sample: tr(
       "-- usuarios activos\nSELECT  id,  name\nFROM   users\nWHERE  name = 'Ana  López'   /* comentario */\n  AND  active = 1\nORDER  BY id;",
+    ),
     run: (input) => minifySql(input),
   },
   {
     id: 'insert-gen',
     name: 'INSERT Generator',
-    desc: 'Convierte JSON o CSV en sentencias INSERT para tu base de datos.',
+    desc: tr('Convierte JSON o CSV en sentencias INSERT para tu base de datos.'),
     category: 'Bases de datos',
     icon: '⤓',
-    sample: 'id,nombre,edad,activo,nota\n1,Ana,28,true,"Dijo ""hola"""\n2,Luis O\'Neil,34,false,',
-    inputLabel: 'Datos: array JSON de objetos o CSV con cabecera',
+    sample: tr('id,nombre,edad,activo,nota\n1,Ana,28,true,"Dijo ""hola"""\n2,Luis O\'Neil,34,false,'),
+    inputLabel: tr('Datos: array JSON de objetos o CSV con cabecera'),
     options: [
       tableOpt,
       dialectOpt,
-      { id: 'batch', label: 'Un solo INSERT', type: 'checkbox', default: true },
-      { id: 'emptyNull', label: 'Vacío → NULL', type: 'checkbox', default: true },
+      { id: 'batch', label: tr('Un solo INSERT'), type: 'checkbox', default: true },
+      { id: 'emptyNull', label: tr('Vacío → NULL'), type: 'checkbox', default: true },
     ],
-    tip: 'Los números y booleanos se escriben sin comillas; los textos se escapan. Revisa siempre el resultado antes de ejecutarlo.',
+    tip: tr('Los números y booleanos se escriben sin comillas; los textos se escapan. Revisa siempre el resultado antes de ejecutarlo.'),
     run(input, _e, o) {
       const { cols, rows } = readTable(input);
       return insertStatements(
@@ -447,18 +444,19 @@ const tools1: ToolDef[] = [
   {
     id: 'create-table',
     name: 'CREATE TABLE Generator',
-    desc: 'Deduce el esquema de una tabla a partir de JSON o CSV de ejemplo.',
+    desc: tr('Deduce el esquema de una tabla a partir de JSON o CSV de ejemplo.'),
     category: 'Bases de datos',
     icon: '▤',
-    sample:
+    sample: tr(
       '[\n  {"id": 1, "nombre": "Ana", "edad": 28, "saldo": 10.5, "activo": true, "alta": "2026-01-15"},\n  {"id": 2, "nombre": "Luis", "edad": 34, "saldo": 3, "activo": false, "alta": "2026-02-03"}\n]',
-    inputLabel: 'Datos de ejemplo: array JSON de objetos o CSV con cabecera',
+    ),
+    inputLabel: tr('Datos de ejemplo: array JSON de objetos o CSV con cabecera'),
     options: [tableOpt, dialectOpt],
-    tip: 'Los tipos se deducen de los valores de ejemplo: revísalos y ajusta longitudes, claves e índices antes de usarlo.',
+    tip: tr('Los tipos se deducen de los valores de ejemplo: revísalos y ajusta longitudes, claves e índices antes de usarlo.'),
     run(input, _e, o) {
       const { cols, rows } = readTable(input),
         d = o.dialect as Dialect;
-      if (!cols.length) throw new Error('No se detectaron columnas.');
+      if (!cols.length) throw new Error(tr('No se detectaron columnas.'));
       const defs = cols.map((c) => {
         const vals = rows.map((r) => r[c]);
         const kinds = new Set(vals.map(kindOf));
@@ -474,19 +472,22 @@ const tools1: ToolDef[] = [
   {
     id: 'sql-data-gen',
     name: 'SQL Test Data Generator',
-    desc: 'Genera filas de prueba con tipos realistas y las exporta como INSERT.',
+    desc: tr('Genera filas de prueba con tipos realistas y las exporta como INSERT.'),
     category: 'Bases de datos',
     icon: '✦',
-    sample:
+    sample: tr(
       'id:id\nnombre:name\napellido:surname\nemail:email\nedad:int(18-65)\nciudad:city\nsaldo:float(0-5000)\nalta:date\nactivo:bool\nestado:pick(nuevo|activo|baja)',
-    inputLabel: 'Columnas (nombre:tipo, una por línea)',
+    ),
+    inputLabel: tr('Columnas (nombre:tipo, una por línea)'),
     options: [
       tableOpt,
       dialectOpt,
-      { id: 'rows', label: 'Filas', type: 'number', default: 10, min: 1, max: 1000 },
-      { id: 'batch', label: 'Un solo INSERT', type: 'checkbox', default: true },
+      { id: 'rows', label: tr('Filas'), type: 'number', default: 10, min: 1, max: 1000 },
+      { id: 'batch', label: tr('Un solo INSERT'), type: 'checkbox', default: true },
     ],
-    tip: 'Tipos: id, int(a-b), float(a-b), name, surname, email, phone, bool, date, datetime, uuid, city, country, text(n), pick(a|b|c). Datos ficticios; correos en el dominio reservado example.test.',
+    tip: tr(
+      'Tipos: id, int(a-b), float(a-b), name, surname, email, phone, bool, date, datetime, uuid, city, country, text(n), pick(a|b|c). Datos ficticios; correos en el dominio reservado example.test.',
+    ),
     run(input, _e, o) {
       const specs = input
         .split(/\r?\n/)
@@ -494,10 +495,10 @@ const tools1: ToolDef[] = [
         .filter(Boolean)
         .map((l) => {
           const m = /^([^:]+):\s*([a-z]+)(?:\((.*)\))?$/i.exec(l);
-          if (!m) throw new Error(`Línea no válida: «${l}». Formato: nombre:tipo, p. ej. edad:int(18-65).`);
+          if (!m) throw new Error(tr('Línea no válida: «{0}». Formato: nombre:tipo, p. ej. edad:int(18-65).', l));
           return { col: m[1].trim(), type: m[2].toLowerCase(), args: m[3] ?? '' };
         });
-      if (!specs.length) throw new Error('Define al menos una columna.');
+      if (!specs.length) throw new Error(tr('Define al menos una columna.'));
       const n = clampInt(o.rows, 1, 1000, 10);
       const rows = Array.from({ length: n }, (_, i) => {
         const ctx = { name: pick(NOMBRES), surname: pick(APELLIDOS) };
@@ -517,7 +518,7 @@ const tools1: ToolDef[] = [
     id: 'conn-string',
     sensitive: true,
     name: 'Connection String Builder',
-    desc: 'Construye cadenas de conexión para PostgreSQL, MySQL, SQL Server, MongoDB, Redis y SQLite.',
+    desc: tr('Construye cadenas de conexión para PostgreSQL, MySQL, SQL Server, MongoDB, Redis y SQLite.'),
     category: 'Bases de datos',
     icon: '⛁',
     sample: '',
@@ -525,7 +526,7 @@ const tools1: ToolDef[] = [
     options: [
       {
         id: 'engine',
-        label: 'Motor',
+        label: tr('Motor'),
         type: 'select',
         default: 'postgres-uri',
         choices: [
@@ -539,19 +540,19 @@ const tools1: ToolDef[] = [
           { value: 'jdbc-mysql', label: 'JDBC MySQL' },
         ],
       },
-      { id: 'host', label: 'Servidor', type: 'text', default: 'localhost' },
-      { id: 'port', label: 'Puerto (vacío = por defecto)', type: 'text', default: '' },
-      { id: 'db', label: 'Base de datos', type: 'text', default: 'mi_base' },
-      { id: 'user', label: 'Usuario', type: 'text', default: 'usuario' },
-      { id: 'pass', label: 'Contraseña', type: 'text', default: 'p@ss:w/rd#1' },
-      { id: 'ssl', label: 'Conexión cifrada (TLS)', type: 'checkbox', default: true },
+      { id: 'host', label: tr('Servidor'), type: 'text', default: 'localhost' },
+      { id: 'port', label: tr('Puerto (vacío = por defecto)'), type: 'text', default: '' },
+      { id: 'db', label: tr('Base de datos'), type: 'text', default: tr('mi_base') },
+      { id: 'user', label: tr('Usuario'), type: 'text', default: tr('usuario') },
+      { id: 'pass', label: tr('Contraseña'), type: 'text', default: 'p@ss:w/rd#1' },
+      { id: 'ssl', label: tr('Conexión cifrada (TLS)'), type: 'checkbox', default: true },
     ],
-    hint: 'Usa datos de ejemplo. En tus proyectos guarda las credenciales en variables de entorno y nunca en el repositorio.',
+    hint: tr('Usa datos de ejemplo. En tus proyectos guarda las credenciales en variables de entorno y nunca en el repositorio.'),
     run(_i, _e, o) {
       const eng = String(o.engine),
         host = String(o.host).trim() || 'localhost';
       const port = String(o.port).trim() || String(PORTS[eng] ?? '');
-      if (port && !/^\d{1,5}$/.test(port)) throw new Error('Puerto no válido.');
+      if (port && !/^\d{1,5}$/.test(port)) throw new Error(tr('Puerto no válido.'));
       const db = String(o.db).trim(),
         user = String(o.user),
         pass = String(o.pass),
@@ -576,11 +577,11 @@ const tools1: ToolDef[] = [
           break;
         case 'redis':
           url = `${ssl ? 'rediss' : 'redis'}://${user || pass ? `${user ? eu(user) : ''}:${eu(pass)}@` : ''}${host}${port ? ':' + port : ''}/${/^\d+$/.test(db) ? db : '0'}`;
-          note = 'En Redis la «base de datos» es un número (0–15); se usa 0 si el campo no es numérico.';
+          note = tr('En Redis la «base de datos» es un número (0–15); se usa 0 si el campo no es numérico.');
           break;
         case 'sqlite':
           url = `sqlite:///${db || 'datos.db'}`;
-          note = 'SQLite no usa servidor ni credenciales: en .NET sería «Data Source=' + (db || 'datos.db') + ';».';
+          note = tr('SQLite no usa servidor ni credenciales: en .NET sería «Data Source=') + (db || 'datos.db') + ';».';
           break;
         case 'jdbc-postgres':
           url = `jdbc:postgresql://${host}${port ? ':' + port : ''}/${eu(db)}?user=${eu(user)}&password=${eu(pass)}${ssl ? '&ssl=true' : ''}`;
@@ -591,10 +592,10 @@ const tools1: ToolDef[] = [
       return [
         url,
         '',
-        `Variable de entorno:\nDATABASE_URL=${/[\s;"]/.test(url) ? `'${url}'` : url}`,
+        tr('Variable de entorno:\nDATABASE_URL={0}', /[\s;"]/.test(url) ? `'${url}'` : url),
         ...(note ? ['', note] : []),
         '',
-        'Los caracteres especiales de usuario y contraseña se codifican en las URIs (p. ej. «@», «:», «/», «#»).',
+        tr('Los caracteres especiales de usuario y contraseña se codifican en las URIs (p. ej. «@», «:», «/», «#»).'),
       ].join('\n');
     },
   },

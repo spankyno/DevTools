@@ -1,3 +1,4 @@
+import { tr } from '../../i18n/core';
 /**
  * Calculadora científica con analizador de descenso recursivo propio (nunca `eval` ni `new Function`).
  *
@@ -45,7 +46,7 @@ function tokenize(src: string): Tok[] {
       out.push({ t: 'num', v, at: i });
       i += text.length;
       // números largos: la ventana de 40 caracteres podría cortar un literal; se vuelve a leer completo
-      if (text.length === 40) fail(`El número de la posición ${i - 39} es demasiado largo.`);
+      if (text.length === 40) fail(tr('El número de la posición {0} es demasiado largo.', i - 39));
     } else if ((m = ID.exec(rest))) {
       out.push({ t: 'id', v: m[0], at: i });
       i += m[0].length;
@@ -55,7 +56,7 @@ function tokenize(src: string): Tok[] {
     } else if ('+-*/%^(),!='.includes(c) || c in OPS) {
       out.push({ t: 'op', v: OPS[c] ?? c, at: i });
       i++;
-    } else fail(`Carácter no válido «${c}» en la posición ${i + 1}.`);
+    } else fail(tr('Carácter no válido «{0}» en la posición {1}.', c, i + 1));
   }
   out.push({ t: 'end', at: src.length });
   return out;
@@ -73,8 +74,8 @@ const CONSTANTS: Record<string, number> = {
 
 const FACT_MAX = 170;
 const fact = (n: number): number => {
-  if (!Number.isInteger(n) || n < 0) return fail('El factorial solo está definido para enteros no negativos.');
-  if (n > FACT_MAX) return fail(`El factorial de ${n} desborda (el máximo es ${FACT_MAX}!).`);
+  if (!Number.isInteger(n) || n < 0) return fail(tr('El factorial solo está definido para enteros no negativos.'));
+  if (n > FACT_MAX) return fail(tr('El factorial de {0} desborda (el máximo es {1}!).', n, FACT_MAX));
   let r = 1;
   for (let k = 2; k <= n; k++) r *= k;
   return r;
@@ -85,7 +86,7 @@ const gcd = (a: number, b: number): number => {
   while (b) [a, b] = [b, a % b];
   return a;
 };
-const int = (v: number, name: string) => (Number.isInteger(v) ? v : fail(`${name} necesita enteros.`));
+const int = (v: number, name: string) => (Number.isInteger(v) ? v : fail(tr('{0} necesita enteros.', name)));
 
 type Fn = { min: number; max: number; f: (a: number[], o: CalcOpts) => number };
 const toRad = (x: number, o: CalcOpts) => (o.angle === 'deg' ? (x * Math.PI) / 180 : x);
@@ -101,41 +102,49 @@ const FUNCS: Record<string, Fn> = {
     max: 1,
     f: ([x], o) => {
       const r = toRad(x, o);
-      domain(Math.abs(Math.cos(r)) > 1e-15, 'La tangente no está definida en ese ángulo.');
+      domain(Math.abs(Math.cos(r)) > 1e-15, tr('La tangente no está definida en ese ángulo.'));
       return clean(Math.tan(r));
     },
   },
-  asin: { min: 1, max: 1, f: ([x], o) => (domain(x >= -1 && x <= 1, 'asin solo está definida entre -1 y 1.'), fromRad(Math.asin(x), o)) },
-  acos: { min: 1, max: 1, f: ([x], o) => (domain(x >= -1 && x <= 1, 'acos solo está definida entre -1 y 1.'), fromRad(Math.acos(x), o)) },
+  asin: {
+    min: 1,
+    max: 1,
+    f: ([x], o) => (domain(x >= -1 && x <= 1, tr('asin solo está definida entre -1 y 1.')), fromRad(Math.asin(x), o)),
+  },
+  acos: {
+    min: 1,
+    max: 1,
+    f: ([x], o) => (domain(x >= -1 && x <= 1, tr('acos solo está definida entre -1 y 1.')), fromRad(Math.acos(x), o)),
+  },
   atan: { min: 1, max: 1, f: ([x], o) => fromRad(Math.atan(x), o) },
   atan2: { min: 2, max: 2, f: ([y, x], o) => fromRad(Math.atan2(y, x), o) },
   sinh: { min: 1, max: 1, f: ([x]) => Math.sinh(x) },
   cosh: { min: 1, max: 1, f: ([x]) => Math.cosh(x) },
   tanh: { min: 1, max: 1, f: ([x]) => Math.tanh(x) },
   asinh: { min: 1, max: 1, f: ([x]) => Math.asinh(x) },
-  acosh: { min: 1, max: 1, f: ([x]) => (domain(x >= 1, 'acosh solo está definida para x ≥ 1.'), Math.acosh(x)) },
+  acosh: { min: 1, max: 1, f: ([x]) => (domain(x >= 1, tr('acosh solo está definida para x ≥ 1.')), Math.acosh(x)) },
   atanh: {
     min: 1,
     max: 1,
-    f: ([x]) => (domain(x > -1 && x < 1, 'atanh solo está definida entre -1 y 1 (sin incluirlos).'), Math.atanh(x)),
+    f: ([x]) => (domain(x > -1 && x < 1, tr('atanh solo está definida entre -1 y 1 (sin incluirlos).')), Math.atanh(x)),
   },
-  sqrt: { min: 1, max: 1, f: ([x]) => (domain(x >= 0, 'La raíz cuadrada de un número negativo no es real.'), Math.sqrt(x)) },
+  sqrt: { min: 1, max: 1, f: ([x]) => (domain(x >= 0, tr('La raíz cuadrada de un número negativo no es real.')), Math.sqrt(x)) },
   cbrt: { min: 1, max: 1, f: ([x]) => Math.cbrt(x) },
   abs: { min: 1, max: 1, f: ([x]) => Math.abs(x) },
   exp: { min: 1, max: 1, f: ([x]) => Math.exp(x) },
-  ln: { min: 1, max: 1, f: ([x]) => (domain(x > 0, 'El logaritmo solo está definido para números positivos.'), Math.log(x)) },
+  ln: { min: 1, max: 1, f: ([x]) => (domain(x > 0, tr('El logaritmo solo está definido para números positivos.')), Math.log(x)) },
   log: {
     min: 1,
     max: 2,
     f: ([x, b]) => {
-      domain(x > 0, 'El logaritmo solo está definido para números positivos.');
+      domain(x > 0, tr('El logaritmo solo está definido para números positivos.'));
       if (b === undefined) return Math.log10(x);
-      domain(b > 0 && b !== 1, 'La base del logaritmo debe ser positiva y distinta de 1.');
+      domain(b > 0 && b !== 1, tr('La base del logaritmo debe ser positiva y distinta de 1.'));
       return Math.log(x) / Math.log(b);
     },
   },
-  log2: { min: 1, max: 1, f: ([x]) => (domain(x > 0, 'El logaritmo solo está definido para números positivos.'), Math.log2(x)) },
-  log10: { min: 1, max: 1, f: ([x]) => (domain(x > 0, 'El logaritmo solo está definido para números positivos.'), Math.log10(x)) },
+  log2: { min: 1, max: 1, f: ([x]) => (domain(x > 0, tr('El logaritmo solo está definido para números positivos.')), Math.log2(x)) },
+  log10: { min: 1, max: 1, f: ([x]) => (domain(x > 0, tr('El logaritmo solo está definido para números positivos.')), Math.log10(x)) },
   pow: { min: 2, max: 2, f: ([x, y]) => power(x, y) },
   floor: { min: 1, max: 1, f: ([x]) => Math.floor(x) },
   ceil: { min: 1, max: 1, f: ([x]) => Math.ceil(x) },
@@ -145,7 +154,7 @@ const FUNCS: Record<string, Fn> = {
     min: 1,
     max: 2,
     f: ([x, d = 0]) => {
-      domain(Number.isInteger(d) && d >= 0 && d <= 15, 'Los decimales de round deben ser un entero entre 0 y 15.');
+      domain(Number.isInteger(d) && d >= 0 && d <= 15, tr('Los decimales de round deben ser un entero entre 0 y 15.'));
       const k = 10 ** d;
       return Math.sign(x) * (Math.round(Math.abs(x) * k * (1 + Number.EPSILON)) / k); // «half away from zero»: round(2.5) = 3, round(-2.5) = -3
     },
@@ -159,7 +168,7 @@ const FUNCS: Record<string, Fn> = {
     min: 2,
     max: 2,
     f: ([a, b]) => {
-      domain(b !== 0, 'División entre cero.');
+      domain(b !== 0, tr('División entre cero.'));
       return ((a % b) + b) % b; // con el signo del divisor (módulo matemático)
     },
   },
@@ -172,7 +181,7 @@ const FUNCS: Record<string, Fn> = {
     f: ([n, k]) => {
       int(n, 'comb');
       int(k, 'comb');
-      domain(n >= 0 && k >= 0 && k <= n, 'comb(n, k) necesita 0 ≤ k ≤ n.');
+      domain(n >= 0 && k >= 0 && k <= n, tr('comb(n, k) necesita 0 ≤ k ≤ n.'));
       let r = 1;
       const kk = Math.min(k, n - k);
       for (let i = 1; i <= kk; i++) r = (r * (n - kk + i)) / i; // evita desbordar con factoriales grandes
@@ -185,7 +194,7 @@ const FUNCS: Record<string, Fn> = {
     f: ([n, k]) => {
       int(n, 'perm');
       int(k, 'perm');
-      domain(n >= 0 && k >= 0 && k <= n, 'perm(n, k) necesita 0 ≤ k ≤ n.');
+      domain(n >= 0 && k >= 0 && k <= n, tr('perm(n, k) necesita 0 ≤ k ≤ n.'));
       let r = 1;
       for (let i = 0; i < k; i++) r *= n - i;
       return r;
@@ -196,15 +205,15 @@ const FUNCS: Record<string, Fn> = {
 };
 
 function power(x: number, y: number): number {
-  if (x === 0 && y < 0) return fail('División entre cero.');
+  if (x === 0 && y < 0) return fail(tr('División entre cero.'));
   const r = Math.pow(x, y);
-  if (Number.isNaN(r)) return fail('El resultado no es un número real (base negativa con exponente fraccionario).');
+  if (Number.isNaN(r)) return fail(tr('El resultado no es un número real (base negativa con exponente fraccionario).'));
   return r;
 }
 
 const check = (r: number): number => {
-  if (Number.isNaN(r)) return fail('El resultado no está definido.');
-  if (!Number.isFinite(r)) return fail('El resultado desborda (es demasiado grande para representarse).');
+  if (Number.isNaN(r)) return fail(tr('El resultado no está definido.'));
+  if (!Number.isFinite(r)) return fail(tr('El resultado desborda (es demasiado grande para representarse).'));
   return r;
 };
 
@@ -225,13 +234,13 @@ class Parser {
     return c.t === 'op' && c.v === v;
   }
   private enter() {
-    if (++this.depth > MAX_DEPTH) fail('La expresión está anidada a demasiada profundidad.');
+    if (++this.depth > MAX_DEPTH) fail(tr('La expresión está anidada a demasiada profundidad.'));
   }
 
   line(): { name?: string; value: number } {
     const [a, b] = this.toks;
     if (a.t === 'id' && b.t === 'op' && b.v === '=') {
-      if (a.v in CONSTANTS || a.v in FUNCS || a.v === 'ans') fail(`«${a.v}» está reservado y no se puede reasignar.`);
+      if (a.v in CONSTANTS || a.v in FUNCS || a.v === 'ans') fail(tr('«{0}» está reservado y no se puede reasignar.', a.v));
       this.p = 2;
       const value = this.expr();
       this.end();
@@ -246,8 +255,8 @@ class Parser {
     if (c.t === 'end') return;
     fail(
       c.t === 'op' && c.v === ')'
-        ? `Paréntesis de cierre sin abrir en la posición ${c.at + 1}.`
-        : `Sobra «${String(c.v)}» en la posición ${c.at + 1}.`,
+        ? tr('Paréntesis de cierre sin abrir en la posición {0}.', c.at + 1)
+        : tr('Sobra «{0}» en la posición {1}.', String(c.v), c.at + 1),
     );
   }
 
@@ -275,7 +284,7 @@ class Parser {
         this.p++;
         const r = this.unary();
         if (op === '*') v = check(v * r);
-        else if (r === 0) fail(op === '/' ? 'División entre cero.' : 'Resto con divisor cero.');
+        else if (r === 0) fail(op === '/' ? tr('División entre cero.') : tr('Resto con divisor cero.'));
         else v = check(op === '/' ? v / r : v % r);
       } else if (this.startsOperand())
         v = check(v * this.unary()); // multiplicación implícita
@@ -332,10 +341,11 @@ class Parser {
       this.p++;
       const fn = FUNCS[c.v];
       if (fn && this.isOp('(')) return this.call(c.v, fn);
-      if (fn) return fail(`«${c.v}» es una función: escribe ${c.v}(…).`);
+      if (fn) return fail(tr('«{0}» es una función: escribe {1}(…).', c.v, c.v));
       if (c.v in CONSTANTS) return CONSTANTS[c.v];
       const v = this.vars.get(c.v);
-      if (v === undefined) return fail(c.v === 'ans' ? 'Todavía no hay un resultado anterior («ans»).' : `«${c.v}» no está definido.`);
+      if (v === undefined)
+        return fail(c.v === 'ans' ? tr('Todavía no hay un resultado anterior («ans»).') : tr('«{0}» no está definido.', c.v));
       return v;
     }
     if (c.t === 'op' && c.v === '(') {
@@ -343,12 +353,12 @@ class Parser {
       this.enter();
       const v = this.expr();
       this.depth--;
-      if (!this.isOp(')')) fail(`Falta cerrar el paréntesis abierto en la posición ${c.at + 1}.`);
+      if (!this.isOp(')')) fail(tr('Falta cerrar el paréntesis abierto en la posición {0}.', c.at + 1));
       this.p++;
       return v;
     }
-    if (c.t === 'end') return fail('La expresión está incompleta.');
-    return fail(`No se esperaba «${String(c.v)}» en la posición ${c.at + 1}.`);
+    if (c.t === 'end') return fail(tr('La expresión está incompleta.'));
+    return fail(tr('No se esperaba «{0}» en la posición {1}.', String(c.v), c.at + 1));
   }
 
   private call(name: string, fn: Fn): number {
@@ -367,10 +377,10 @@ class Parser {
       }
     }
     this.depth--;
-    if (!this.isOp(')')) fail(`Falta cerrar el paréntesis de ${name}( abierto en la posición ${open + 1}.`);
+    if (!this.isOp(')')) fail(tr('Falta cerrar el paréntesis de {0}( abierto en la posición {1}.', name, open + 1));
     this.p++;
     if (args.length < fn.min || args.length > fn.max)
-      fail(`${name} espera ${fn.min === fn.max ? fn.min : `${fn.min} a ${fn.max}`} argumento(s) y recibió ${args.length}.`);
+      fail(tr('{0} espera {1} argumento(s) y recibió {2}.', name, fn.min === fn.max ? fn.min : `${fn.min} a ${fn.max}`, args.length));
     return check(fn.f(args, this.o));
   }
 }
@@ -396,18 +406,19 @@ export function evaluate(input: string, o: CalcOpts): CalcLine[] {
     const src = raw.trim();
     if (!src || src.startsWith('#') || src.startsWith('//')) continue;
     if (++shown > MAX_LINES) {
-      out.push({ source: '', text: `… (se calculan como máximo ${MAX_LINES} líneas)`, ok: false });
+      out.push({ source: '', text: tr('… (se calculan como máximo {0} líneas)', MAX_LINES), ok: false });
       break;
     }
     try {
-      if (src.length > MAX_LINE) fail(`La línea es demasiado larga (máximo ${MAX_LINE} caracteres).`);
+      if (src.length > MAX_LINE) fail(tr('La línea es demasiado larga (máximo {0} caracteres).', MAX_LINE));
       const { name, value } = new Parser(tokenize(src), vars, o).line();
       vars.set('ans', value);
       if (name) vars.set(name, value);
       out.push({ source: src, text: formatNumber(value, o.precision), ok: true, assign: !!name });
     } catch (e) {
       if (e instanceof CalcError) out.push({ source: src, text: e.message, ok: false });
-      else if (e instanceof RangeError) out.push({ source: src, text: 'La expresión está anidada a demasiada profundidad.', ok: false });
+      else if (e instanceof RangeError)
+        out.push({ source: src, text: tr('La expresión está anidada a demasiada profundidad.'), ok: false });
       else throw e;
     }
   }
