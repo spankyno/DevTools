@@ -38,7 +38,11 @@ export class EngineTimeoutError extends Error {
         '{0} superó el tiempo máximo ({1} s) y se canceló; la página no se ha visto afectada. {2}',
         INFO[name].label,
         ms / 1000,
-        INFO[name].hint,
+        // Sin conexión, el agotamiento suele ser la descarga del motor o de su librería que nunca llega
+        // (en Firefox esa importación se queda colgada): se apunta a donde se guarda para uso sin conexión.
+        typeof navigator !== 'undefined' && !navigator.onLine
+          ? tr('Si estás sin conexión, puede que esta herramienta no esté guardada: déjala guardada antes en Ajustes → Uso sin conexión.')
+          : INFO[name].hint,
       ),
     );
     this.name = 'EngineTimeoutError';

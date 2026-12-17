@@ -20,7 +20,12 @@ ctx.onmessage = async (ev) => {
     if (!load) throw new Error(tr('Motor desconocido: «{0}».', engine));
     let run: Engine;
     try {
-      run = await load();
+      // En Firefox, importar el trozo del motor sin conexión puede quedarse colgado en vez de fallar:
+      // se pone un límite a la carga para dar el mensaje claro antes de que salte el tiempo máximo (10 s).
+      run = await Promise.race([
+        load(),
+        new Promise<never>((_, reject) => setTimeout(() => reject(new Error('carga del motor agotada')), 8000)),
+      ]);
     } catch {
       throw new Error(
         tr(

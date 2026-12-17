@@ -36,6 +36,7 @@ beforeEach(() => {
   FakeWorker.autoReady = true;
   FakeWorker.script = (w, j) => w.reply({ type: 'done', id: j.id, result: 'ok' });
   vi.stubGlobal('Worker', FakeWorker);
+  Object.defineProperty(navigator, 'onLine', { value: true, configurable: true });
 });
 afterEach(() => {
   vi.useRealTimers();
@@ -70,6 +71,16 @@ describe('callEngine (con Worker)', () => {
     await assertion;
     await expect(p).rejects.toThrow(/\(10 s\).*no se ha visto afectada.*retroceso catastrófico/s);
     expect(FakeWorker.all[0].terminated).toBe(true);
+  });
+
+  it('sin conexión, el error de tiempo máximo apunta a guardar la herramienta en Ajustes', async () => {
+    Object.defineProperty(navigator, 'onLine', { value: false, configurable: true });
+    vi.useFakeTimers();
+    FakeWorker.script = () => undefined;
+    const p = callEngine('prettier', {});
+    const assertion = expect(p).rejects.toThrow(/Ajustes → Uso sin conexión/);
+    await vi.advanceTimersByTimeAsync(DEFAULT_TIMEOUT_MS + 1);
+    await assertion;
   });
 
   it('el tiempo máximo es configurable y el mensaje lo refleja', async () => {
