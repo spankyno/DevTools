@@ -24,6 +24,8 @@ jobs:
           cache: npm
       # `npm ci` respeta el package-lock.json: mismas versiones que en local y en Cloudflare Pages.
       - run: npm ci
+      - name: Auditoría de dependencias de producción
+        run: npm audit --omit=dev --audit-level=high
       - name: Índice de herramientas al día (src/tools/index.generated.ts)
         run: npm run gen:index -- --check
       - name: Formato (Prettier)
@@ -60,7 +62,7 @@ jobs:
         run: npm run build
       - name: Pruebas e2e (${{ matrix.browser }})
         run: npx playwright test --project=${{ matrix.browser }}
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
           name: playwright-${{ matrix.browser }}
