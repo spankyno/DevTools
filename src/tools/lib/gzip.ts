@@ -236,6 +236,40 @@ export async function inflateLenient(body: Uint8Array, limit = MAX_OUTPUT): Prom
   return { data, truncated, recovered: true };
 }
 
+/**
+ * Plan B para gzip con varios miembros concatenados (RFC 1952 lo permite): algunos descompresores se detienen
+ * al final del primer miembro y rechazan el resto como «trailing junk». El Gunzip de fflate los recorre todos.
+ */
+export async function inflateGzipMembers(bytes: Uint8Array, limit = MAX_OUTPUT): Promise<Inflated | null> {
+  const { Gunzip } = await import('fflate');
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  let truncated = false;
+  const STOP = new Error('limit');
+  try {
+    const gun = new Gunzip((chunk) => {
+      if (total + chunk.length > limit) {
+        chunks.push(chunk.subarray(0, limit - total));
+        total = limit;
+        truncated = true;
+        throw STOP;
+      }
+      chunks.push(chunk);
+      total += chunk.length;
+    });
+    gun.push(bytes, true);
+  } catch (e) {
+    if (e !== STOP && !total) return null;
+  }
+  const data = new Uint8Array(total);
+  let o = 0;
+  for (const c of chunks) {
+    data.set(c, o);
+    o += c.length;
+  }
+  return { data, truncated, recovered: true };
+}
+
 export async function deflateBytes(data: Uint8Array, format: 'gzip' | 'zlib' | 'deflate'): Promise<Uint8Array> {
   if (typeof CompressionStream === 'undefined') throw new Error(tr('Este navegador no incluye CompressionStream: no puede comprimir.'));
   const cs = new CompressionStream(format === 'deflate' ? 'deflate-raw' : format === 'zlib' ? 'deflate' : 'gzip');
@@ -348,6 +382,11 @@ export async function inspectCompressed(bytes: Uint8Array, requested: string): P
   L.push(tr('Tamaño comprimido: {0}', fmtBytes(bytes.length)));
 
   let res = await inflate(bytes, format);
+  if (res.error && format === 'gzip') {
+    // Varios miembros concatenados: si el plan B saca más contenido que el primer miembro, es el bueno.
+    const rec = await inflateGzipMembers(bytes);
+    if (rec && rec.data.length > res.data.length) res = { ...rec, error: res.error };
+  }
   if (res.error && !res.data.length && (format === 'gzip' || format === 'zlib')) {
     const body = format === 'gzip' ? bytes.subarray(parseGzip(bytes).headerBytes, bytes.length - 8) : bytes.subarray(2, bytes.length - 4);
     const rec = await inflateLenient(body);
