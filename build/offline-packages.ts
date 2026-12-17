@@ -72,6 +72,13 @@ const plugins = (...p: string[]) => named(...p.map((x) => `pkg-prettier-${x}`));
 
 export const PACKAGES: PackageDef[] = [
   {
+    id: 'lang-en',
+    label: 'Interfaz en inglés',
+    desc: 'Traducciones al inglés de la aplicación, las herramientas y sus resultados (para usarla en inglés sin conexión).',
+    tools: 'Todas las herramientas (idioma English)',
+    match: named('en'),
+  },
+  {
     id: 'prettier-js',
     label: 'Prettier: JavaScript y JSON',
     desc: 'Formatear JavaScript, JSX y JSON con Prettier.',

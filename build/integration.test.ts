@@ -13,6 +13,7 @@ const ENTRY_BUDGET = 345_000;
 
 type Out = {
   fileName: string;
+  name?: string;
   type: 'chunk' | 'asset';
   isEntry?: boolean;
   code?: string;
@@ -41,6 +42,7 @@ function summarize(out: Out[]) {
   const get = (n: string) => out.find((o) => o.fileName === n);
   return { out, sw: String(get('sw.js')?.source ?? ''), get };
 }
+const isMain = (o: Out) => o.type === 'chunk' && !!o.isEntry && o.name === 'main';
 const list = (src: string, name: 'CORE' | 'ALL'): string[] => JSON.parse(new RegExp(`const ${name} = (\\[.*?\\]);`).exec(src)![1]);
 
 describe('build real de Vite', () => {
@@ -56,7 +58,7 @@ describe('build real de Vite', () => {
     expect(core).toContain('index.html');
     expect(core).toContain('manifest.webmanifest');
     for (const icon of ['icon-192.png', 'icon-512.png', 'icon-maskable-512.png']) expect(core).toContain(icon);
-    const entry = out.find((o) => o.type === 'chunk' && o.isEntry)!;
+    const entry = out.find(isMain)!;
     expect(core).toContain(entry.fileName);
     expect(core.some((f) => f.endsWith('.css'))).toBe(true);
     // las fuentes son locales y forman parte del núcleo (la app se ve igual sin conexión)
@@ -155,11 +157,27 @@ describe('build real de Vite', () => {
     expect(core.every((f) => !/prettier|svgo|typescript/.test(f))).toBe(true);
     expect(all.length).toBeGreaterThan(15);
 
+    // las páginas estáticas (Acerca de, Privacidad y Licencia) son núcleo y se sirven desde su propia carpeta
+    for (const page of ['about/index.html', 'legal/index.html']) {
+      expect(core, page).toContain(page);
+      const pageHtml = String(get(page)!.source);
+      // los recursos se piden con ruta relativa desde la carpeta de la página (base './')
+      expect(pageHtml, page).toMatch(/src="\.\.\/assets\/[^"]+\.js"/);
+      expect(pageHtml, page).not.toMatch(/(?:src|href)="\/assets\//);
+      for (const m of pageHtml.matchAll(/(?:src|href)="\.\.\/(assets\/[^"]+)"/g)) expect(names.has(m[1]), `${page} → ${m[1]}`).toBe(true);
+    }
     // el HTML enlaza lo que se precachea
     const html = String(get('index.html')!.source);
     expect(html).toContain(entry.fileName);
     expect(html).toContain('manifest.webmanifest');
     expect(html).toContain('icon-192.png');
+    // LCP: el trozo de la aplicación (que la entrada importa dinámicamente tras fijar el idioma) se precarga desde el HTML
+    const appChunk = out.find(
+      (o) => o.type === 'chunk' && !o.isEntry && /[\\/]src[\\/]App\.tsx$/.test((o as { facadeModuleId?: string }).facadeModuleId ?? ''),
+    )!;
+    expect(html).toContain(`rel="modulepreload" crossorigin="" href="./${appChunk.fileName}"`);
+    // y las fuentes principales también, con el nombre con hash real
+    expect(html).toMatch(/rel="preload" href="\.\/assets\/dm-sans-[^"]+\.woff2" as="font"/);
 
     // el id de versión es estable entre builds idénticos
     const again = await realBuild();
@@ -168,7 +186,7 @@ describe('build real de Vite', () => {
 
   it('el trozo de entrada respeta el presupuesto de tamaño', async () => {
     const { out } = await realBuild();
-    const entry = out.find((o) => o.type === 'chunk' && o.isEntry)!;
+    const entry = out.find(isMain)!;
     expect(Buffer.byteLength(entry.code!)).toBeLessThan(ENTRY_BUDGET);
     // ninguna librería pesada debe colarse en la entrada (marcadores internos de cada librería, no nombres de nuestras herramientas)
     const markers: Record<string, string> = {

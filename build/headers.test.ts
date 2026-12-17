@@ -28,7 +28,7 @@ describe('public/_headers', () => {
 
   describe('página principal', () => {
     for (const path of ['/', '/index.html', '/assets/index-ABC.js']) {
-      it(`CSP estricta en ${path}: sin scripts en línea, sin scripts de terceros, sin plugins ni marcos ajenos`, () => {
+      it(`CSP estricta en ${path}: sin scripts en línea, sin más script externo que el de analítica propia, sin plugins ni marcos ajenos`, () => {
         const p = csp(path);
         expect(p.match(/Content-Security/gi) ?? []).toHaveLength(0);
         const script = directive(p, 'script-src');
@@ -36,7 +36,9 @@ describe('public/_headers', () => {
         expect(script).not.toContain("'unsafe-inline'");
         expect(script).toContain("'wasm-unsafe-eval'"); // SQLite (sql.js) en un Worker
         expect(directive(p, 'worker-src')).toBe("worker-src 'self' blob:");
-        expect(script).not.toMatch(/https?:|\*/);
+        // único origen externo permitido: el script de analítica propia (tracker.js); ni comodines ni otros orígenes
+        expect(script.match(/https?:\/\/[^\s;]+/g)).toEqual(['https://aitors-hub-dashboard.asanchezgu.workers.dev']);
+        expect(script).not.toContain('*');
         expect(directive(p, 'default-src')).toBe("default-src 'self'");
         expect(directive(p, 'object-src')).toBe("object-src 'none'");
         expect(directive(p, 'frame-ancestors')).toBe("frame-ancestors 'none'");

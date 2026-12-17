@@ -3,7 +3,8 @@
  * Estrategia:
  *  - Instalación: precachea el «núcleo» (HTML, JS de entrada, CSS, manifiesto e iconos).
  *  - Los archivos con hash de /assets/ (inmutables) se sirven primero de la caché y se guardan al usarse.
- *  - Navegación: red primero, con el index.html cacheado como respaldo sin conexión.
+ *  - Navegación: red primero, con el HTML cacheado de esa misma página como respaldo sin conexión (index.html, about/index.html,
+ *    legal/index.html…); cualquier otra ruta recibe el index.html (la aplicación).
  *  - Cada build usa su propia caché y la activación borra las anteriores (no se acumulan archivos viejos).
  *  - No se activa una versión nueva por sorpresa: espera a que el usuario pulse «Actualizar» (mensaje SKIP_WAITING),
  *    para no romper una página abierta que aún pida los trozos de código de la versión anterior.
@@ -42,14 +43,27 @@ self.addEventListener('activate', (event) => {
   );
 });
 
+// Páginas HTML propias además de la aplicación: «about/», «legal/»… (toda carpeta con su index.html en el núcleo).
+const PAGES = CORE.filter((p) => /^[^/]+\/index\.html$/.test(p)).map((p) => p.slice(0, -'index.html'.length));
+
+// Archivo guardado que corresponde a una navegación: la página propia si la URL es suya y, para el resto, la aplicación.
+function pageKey(url) {
+  const scope = new URL(self.registration.scope).pathname;
+  const rel = url.pathname.startsWith(scope) ? url.pathname.slice(scope.length) : '';
+  const dir = PAGES.find((d) => rel === d || rel === d.slice(0, -1) || rel === d + 'index.html');
+  return abs(dir ? dir + 'index.html' : 'index.html');
+}
+
 async function navigate(req) {
   const cache = await caches.open(CACHE);
+  const key = pageKey(new URL(req.url));
   try {
     const res = await fetch(req);
-    if (cacheable(res) && (res.headers.get('content-type') || '').includes('text/html')) await cache.put(abs('index.html'), res.clone());
+    if (cacheable(res) && (res.headers.get('content-type') || '').includes('text/html')) await cache.put(key, res.clone());
     return res;
   } catch {
     return (
+      (await cache.match(key)) ||
       (await cache.match(abs('index.html'))) ||
       new Response('Sin conexión y la aplicación aún no está guardada.', {
         status: 503,

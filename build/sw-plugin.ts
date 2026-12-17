@@ -92,6 +92,13 @@ const isDefsChunk = (i: Item) =>
   i.type === 'chunk' && (i.moduleIds ?? []).some((m) => /[\\/]src[\\/]tools[\\/]defs[\\/][^\\/]+\.ts$/.test(m));
 
 /**
+ * Las páginas estáticas (src/about/About.tsx, src/legal/Legal.tsx) las carga su entrada con `import()` tras fijar el idioma: sin esta regla
+ * quedarían como archivos opcionales y «Acerca de» o «Privacidad y Licencia» no abrirían sin conexión aunque su HTML sí esté guardado.
+ */
+const isPageChunk = (i: Item) =>
+  i.type === 'chunk' && (i.moduleIds ?? []).some((m) => /[\\/]src[\\/](?:about|legal)[\\/](?:About|Legal)\.tsx$/.test(m));
+
+/**
  * El Worker de motores y los motores SIN librería externa (hoy solo `regex`) van en el núcleo: esas herramientas funcionaban sin conexión
  * nada más instalar la app y deben seguir haciéndolo. Los motores con librería diferida (prettier, terser, svgo, diff) conservan su
  * comportamiento anterior: sin conexión tras usarlos una vez o con «Descargar todo». Los archivos del Worker son assets (no chunks) con
@@ -99,7 +106,7 @@ const isDefsChunk = (i: Item) =>
  */
 export const CORE_ENGINE_FILE = /(^|\/)(engine\.worker|regex\.engine)-[^/]+\.js$/;
 
-/** Clasifica los archivos del build: núcleo (entrada + definiciones de herramientas + CSS + HTML + estáticos) y resto (librerías pesadas diferidas…). */
+/** Clasifica los archivos del build: núcleo (entradas + definiciones de herramientas + CSS + todas las páginas HTML + estáticos) y resto (librerías pesadas diferidas…). */
 export function classify(bundle: Record<string, Item>): { core: string[]; all: string[] } {
   const core = new Set<string>();
   const visit = (name: string) => {
@@ -110,10 +117,10 @@ export function classify(bundle: Record<string, Item>): { core: string[]; all: s
   };
   for (const item of Object.values(bundle)) {
     if (item.type === 'chunk' && item.isEntry) visit(item.fileName);
-    if (isDefsChunk(item)) visit(item.fileName);
+    if (isDefsChunk(item) || isPageChunk(item)) visit(item.fileName);
     if (CORE_ENGINE_FILE.test(item.fileName)) core.add(item.fileName);
     // Las fuentes (woff2) las pide el CSS de entrada en el primer pintado: deben estar en el núcleo para que la app se vea igual sin conexión.
-    if (item.fileName.endsWith('.css') || item.fileName.endsWith('.woff2') || item.fileName === 'index.html') core.add(item.fileName);
+    if (item.fileName.endsWith('.css') || item.fileName.endsWith('.woff2') || item.fileName.endsWith('.html')) core.add(item.fileName);
   }
   const all = Object.keys(bundle).filter((f) => !core.has(f) && f !== 'sw.js' && !f.endsWith('.map'));
   return { core: [...core].filter((f) => f !== 'sw.js' && !f.endsWith('.map')), all };

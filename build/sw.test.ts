@@ -199,6 +199,29 @@ describe('service worker', () => {
     for (const url of [`${ORIGIN}/`, `${ORIGIN}/?x=1`, `${ORIGIN}/index.html`, `${ORIGIN}/#json`])
       expect(await text(await sw.nav(url, { mode: 'navigate' })), url).toBe('HTML NUEVO');
   });
+  it('páginas propias (Acerca de, Privacidad y Licencia): cada una se guarda y se sirve sin conexión desde su propio archivo, sin pisar el index', async () => {
+    const core = [...CORE, 'about/index.html', 'legal/index.html'];
+    const files = Object.fromEntries(
+      [...core, ...ALL].map((f) => [f, { body: `contenido de ${f}`, type: f.endsWith('.html') ? 'text/html' : 'text/plain' }]),
+    );
+    // el servidor falso busca «about/» → «about/», así que se registra también con la barra final
+    files['about/'] = files['about/index.html'];
+    files['legal/'] = files['legal/index.html'];
+    const sw = boot({ core, files });
+    await sw.run('install');
+    files['about/'] = files['about/index.html'] = { body: 'ACERCA NUEVO', type: 'text/html' };
+    expect(await text(await sw.nav(`${ORIGIN}/about/`, { mode: 'navigate' }))).toBe('ACERCA NUEVO');
+    const stored = sw.store.stores.get(sw.cacheName)!;
+    expect(stored.get(`${ORIGIN}/about/index.html`)!.body).toBe('ACERCA NUEVO');
+    expect(stored.get(`${ORIGIN}/index.html`)!.body).toBe('contenido de index.html'); // la app no queda sustituida por la página
+    sw.net.offline = true;
+    for (const url of [`${ORIGIN}/about/`, `${ORIGIN}/about`, `${ORIGIN}/about/index.html`, `${ORIGIN}/about/#que-es`])
+      expect(await text(await sw.nav(url, { mode: 'navigate' })), url).toBe('ACERCA NUEVO');
+    expect(await text(await sw.nav(`${ORIGIN}/legal/`, { mode: 'navigate' }))).toBe('contenido de legal/index.html');
+    // cualquier otra ruta sigue recibiendo la app
+    expect(await text(await sw.nav(`${ORIGIN}/ruta/desconocida`, { mode: 'navigate' }))).toBe('contenido de index.html');
+    expect(await text(await sw.nav(`${ORIGIN}/`, { mode: 'navigate' }))).toBe('contenido de index.html');
+  });
   it('un iframe (sandbox del Playground) no se confunde con la app: ni sustituye al index guardado ni recibe el index sin conexión', async () => {
     const core = [...CORE, 'sandbox/run.htm'];
     const files = Object.fromEntries(
