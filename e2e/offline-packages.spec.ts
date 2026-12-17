@@ -30,7 +30,9 @@ const SCENARIOS: Record<string, Step[]> = {
       tool: 'json',
       setup: async (page) => {
         await page.getByRole('button', { name: 'Ajustes y ayuda' }).click();
-        await page.getByRole('radio', { name: 'English' }).check();
+        // click, no check: al elegir idioma la página se recarga a los 150 ms y el diálogo se cierra,
+        // así que la comprobación de estado de check() llega tarde («did not change its state»).
+        await page.getByRole('radio', { name: 'English' }).click();
         await expect(page.getByRole('button', { name: 'Settings and help' })).toBeVisible({ timeout: 20_000 });
         await expect.poll(() => page.evaluate(() => document.documentElement.lang), { timeout: 20_000 }).toBe('en');
         await expect(page.locator('section.workspace:not([aria-busy="true"]) .run-btn')).toBeVisible({ timeout: 20_000 });
