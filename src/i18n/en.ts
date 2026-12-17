@@ -2120,6 +2120,8 @@ const en: Record<string, string> = {
   'Sesión completa (.json)': 'Full session (.json)',
   'Si el archivo tiene varios miembros gzip concatenados, solo el último trae el CRC que se compara aquí.':
     'If the file has several concatenated gzip members, only the last one carries the CRC compared here.',
+  'Si estás sin conexión, puede que esta herramienta no esté guardada: déjala guardada antes en Ajustes → Uso sin conexión.':
+    'If you are offline, this tool may not be saved: save it beforehand in Settings → Offline use.',
   'Si lo dejas vacío analiza el de tu propio navegador. Los navegadores modernos reducen la información del UA, así que versiones y sistema pueden ser aproximados.':
     "If left empty it analyzes your own browser's. Modern browsers reduce UA information, so versions and system may be approximate.",
   'Si se muestra en el navegador o se descarga, y el nombre del archivo.':
