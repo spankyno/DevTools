@@ -1,4 +1,5 @@
-import { expect, openTool, runBtn, test } from './helpers';
+import { TOOL_INDEX } from '../src/tools/index.generated';
+import { expect, runBtn, test } from './helpers';
 
 // Promesa de privacidad: la app no habla con otro origen (sin CDNs ni fuentes externas), tampoco desde los Workers,
 // el service worker ni las vistas previas. ÚNICA excepción: la analítica propia de visitas (tracker.js, sin cookies), que se declara en
@@ -11,21 +12,38 @@ test('ninguna petición sale del propio origen al usar herramientas de todas las
   const foreign: string[] = [];
   const analytics: string[] = [];
   const own = new URL(baseURL!).origin;
-  const check = (url: string) => {
+  // Un solo listener, en el contexto: incluye las peticiones de la página, del service worker y de los Workers.
+  // (Registrarlo también en `page` contaba cada petición dos veces.)
+  context.on('request', (r) => {
+    const url = r.url();
     if (/^(data|blob|about):/.test(url)) return;
     const origin = new URL(url).origin;
     if (origin === ANALYTICS) analytics.push(url);
     else if (origin !== own) foreign.push(url);
-  };
-  context.on('request', (r) => check(r.url())); // incluye las del service worker y las de los Workers
-  page.on('request', (r) => check(r.url()));
+  });
+
+  // Una única carga de la app: la analítica ve esa visita (el script y su aviso) y nada más.
+  await page.goto('/#' + TOOLS[0]);
+  await expect(page.locator('section.workspace:not([aria-busy="true"]) .run-btn')).toBeVisible({ timeout: 25_000 });
+  await page.waitForLoadState('networkidle').catch(() => undefined);
+  await page.waitForTimeout(500);
+  foreign.length = 0;
+  analytics.length = 0;
+
+  // Cambiar de herramienta por el hash, sin recargar: usarlas no debe generar ni una petición nueva a la analítica
+  // (con recarga por herramienta, cada recarga es una visita nueva y el tracker avisa en cada una).
   for (const id of TOOLS) {
-    await openTool(page, id);
+    await page.evaluate((tool) => {
+      window.location.hash = tool;
+    }, id);
+    const name = TOOL_INDEX.find((t) => t.id === id)!.name;
+    await expect(page.locator(`section.workspace[aria-label=${JSON.stringify(name)}]:not([aria-busy="true"]) .run-btn`)).toBeVisible({
+      timeout: 25_000,
+    });
     const run = runBtn(page);
     if (await run.count()) await run.click().catch(() => undefined);
     await page.waitForTimeout(150);
   }
   expect(foreign, 'peticiones a otros orígenes').toEqual([]);
-  // la analítica solo ve la visita (el script y, como mucho, un par de avisos de la carga): nunca una petición por herramienta usada
-  expect(analytics.length, 'peticiones a la analítica').toBeLessThanOrEqual(4);
+  expect(analytics, 'peticiones a la analítica al usar herramientas').toEqual([]);
 });

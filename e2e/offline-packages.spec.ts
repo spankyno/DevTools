@@ -23,6 +23,21 @@ const code = (lang: string, input: string, out: RegExp): Step => ({
 const ANY = /[\s\S]+/; // el resultado existe y no es un error (se comprueba aparte)
 
 const SCENARIOS: Record<string, Step[]> = {
+  // El diccionario inglés, guardado solo, deja cambiar el idioma sin conexión: al elegir English la página se
+  // recarga y debe arrancar en inglés con el trozo `en` servido desde la caché (si no estuviera, se quedaría en español).
+  'lang-en': [
+    {
+      tool: 'json',
+      setup: async (page) => {
+        await page.getByRole('button', { name: 'Ajustes y ayuda' }).click();
+        await page.getByRole('radio', { name: 'English' }).check();
+        await expect(page.getByRole('button', { name: 'Settings and help' })).toBeVisible({ timeout: 20_000 });
+        await expect.poll(() => page.evaluate(() => document.documentElement.lang), { timeout: 20_000 }).toBe('en');
+        await expect(page.locator('section.workspace:not([aria-busy="true"]) .run-btn')).toBeVisible({ timeout: 20_000 });
+      },
+      expect: ANY,
+    },
+  ],
   'prettier-js': [code('javascript', 'const a={b:1}', /const a = \{ b: 1 \};/)],
   'prettier-ts': [code('typescript', 'let x:number=1', /let x: number = 1;/)],
   'prettier-css': [code('css', 'a{color:red}', /color: red;/)],
