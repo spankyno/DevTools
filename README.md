@@ -11,7 +11,7 @@ npm install
 npm run dev
 ```
 
-## Compilar
+## Compilar 
 ```bash
 npm run build
 npm run preview
