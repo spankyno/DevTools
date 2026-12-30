@@ -22,15 +22,15 @@
     "e2e:chromium": "playwright test --project=chromium"
   },
   "dependencies": {
-    "ajv": "^8.20.0",
+    "ajv": "^8.21.0",
     "ajv-formats": "^3.0.1",
     "diff": "^9.0.0",
-    "fast-xml-parser": "^5.12.1",
+    "fast-xml-parser": "^5.12.2",
     "fflate": "^0.8.4",
     "jsbarcode": "^3.12.3",
     "jsonpath-plus": "^11.3.0",
-    "lucide-react": "^1.94.0",
-    "marked": "^18.4.2",
+    "lucide-react": "^1.96.0",
+    "marked": "^18.4.4",
     "papaparse": "^5.7.2",
     "prettier": "^3.10.3",
     "qrcode": "^1.5.4",
@@ -56,10 +56,10 @@
     "@types/react-dom": "^19.0.0",
     "@types/sql.js": "1.16.1",
     "@types/turndown": "^5.0.6",
-    "@vitejs/plugin-react": "^6.3.1",
+    "@vitejs/plugin-react": "^6.4.0",
     "jsdom": "^31.3.0",
     "typescript": "^7.1.2",
-    "vite": "^8.4.4",
+    "vite": "^8.4.6",
     "vitest": "^5.1.2"
   },
   "overrides": {
