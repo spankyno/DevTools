@@ -442,33 +442,46 @@ const add = (x: Spec, y: Spec): Spec => [x[0] + y[0], x[1] + y[1], x[2] + y[2]];
 const cmp = (x: Spec, y: Spec) => x[0] - y[0] || x[1] - y[1] || x[2] - y[2];
 
 function minifyCss(src: string): string {
-  let out = '',
+  // Acumular en un array y recordar el último carácter emitido: concatenar
+  // sobre un string creciente y mirar slice(-1) en cada espacio es cuadrático
+  // con entradas grandes (300 KB tardaban segundos).
+  const parts: string[] = [];
+  let prev = '',
     paren = 0,
     quote = '',
     space = false,
-    boundary = 0;
+    segFirst = '';
   const blocks: boolean[] = []; // true = bloque de at-regla (@media…), false = bloque de declaraciones
   const stick = '{};,>~+';
+  const emit = (tok: string) => {
+    if (!tok) return;
+    parts.push(tok);
+    prev = tok[tok.length - 1];
+  };
   for (let i = 0; i < src.length; i++) {
     const c = src[i];
     if (quote) {
-      out += c;
-      if (c === '\\') out += src[++i] ?? '';
+      emit(c);
+      if (c === '\\') emit(src[++i] ?? '');
       else if (c === quote) quote = '';
       continue;
     }
     if (c === '/' && src[i + 1] === '*') {
       const end = src.indexOf('*/', i + 2);
       const stop = end < 0 ? src.length : end + 2;
-      if (src[i + 2] === '!') out += src.slice(i, stop);
+      if (src[i + 2] === '!') {
+        if (!segFirst) segFirst = '/';
+        emit(src.slice(i, stop));
+      }
       i = stop - 1;
       continue;
     }
     if (c === '"' || c === "'") {
-      if (space && out && !stick.includes(out.slice(-1)) && out.slice(-1) !== ':') out += ' ';
+      if (space && prev && !stick.includes(prev) && prev !== ':') emit(' ');
       space = false;
       quote = c;
-      out += c;
+      if (!segFirst) segFirst = c;
+      emit(c);
       continue;
     }
     if (/\s/.test(c)) {
@@ -477,27 +490,27 @@ function minifyCss(src: string): string {
     }
     if (c === '(') paren++;
     if (c === ')') paren = Math.max(0, paren - 1);
-    if (space && out) {
-      const prev = out.slice(-1);
+    if (space && prev) {
       const inDecl = blocks.length > 0 && !blocks[blocks.length - 1];
       const tight =
         (paren > 0 && prev === ':') ||
         (paren === 0 && (stick.includes(c) || stick.includes(prev) || prev === ':' || prev === ',' || (inDecl && c === ':')));
-      if (!tight && !(paren > 0 && (c === ')' || prev === '('))) out += ' ';
+      if (!tight && !(paren > 0 && (c === ')' || prev === '('))) emit(' ');
     }
     space = false;
     if (paren === 0) {
       if (c === '{') {
-        blocks.push(out.slice(boundary).trim().startsWith('@'));
-        boundary = out.length + 1;
+        blocks.push(segFirst === '@');
+        segFirst = '';
       } else if (c === '}') {
         blocks.pop();
-        boundary = out.length + 1;
-      } else if (c === ';') boundary = out.length + 1;
+        segFirst = '';
+      } else if (c === ';') segFirst = '';
     }
-    out += c;
+    if (!segFirst && c !== '{' && c !== '}' && c !== ';') segFirst = c;
+    emit(c);
   }
-  return out.replace(/;}/g, '}').trim();
+  return parts.join('').replace(/;}/g, '}').trim();
 }
 
 function specificity(sel: string): Spec {

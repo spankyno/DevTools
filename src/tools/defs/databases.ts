@@ -194,18 +194,23 @@ const dialectOpt = { id: 'dialect', label: tr('Dialecto'), type: 'select' as con
 const tableOpt = { id: 'table', label: tr('Tabla'), type: 'text' as const, default: tr('usuarios') };
 
 function minifySql(src: string): string {
-  let out = '',
+  // Array + último carácter: slice(-1) sobre un string creciente es cuadrático.
+  const parts: string[] = [];
+  let prev = '',
     i = 0,
     space = false;
   const n = src.length;
   const emit = (tok: string) => {
-    if (space && out) {
-      const p = out.slice(-1),
-        c = tok[0];
-      if (!',(;'.includes(p) && !',);'.includes(c)) out += ' ';
+    if (space && prev) {
+      const c = tok[0];
+      if (!',(;'.includes(prev) && !',);'.includes(c)) {
+        parts.push(' ');
+        prev = ' ';
+      }
     }
     space = false;
-    out += tok;
+    parts.push(tok);
+    prev = tok[tok.length - 1];
   };
   while (i < n) {
     const c = src[i],
@@ -245,7 +250,7 @@ function minifySql(src: string): string {
     emit(c);
     i++;
   }
-  return out.trim();
+  return parts.join('').trim();
 }
 
 // ---------- Inferencia de tipos ----------
